@@ -8,10 +8,12 @@ export default function Home() {
     e.preventDefault();
     if (!query.trim()) return;
     
+    // Add user message
     setMessages(prev => [...prev, { role: 'user', content: query }]);
     const currentQuery = query;
     setQuery('');
 
+    // Simulate AI response for MVP staging
     setTimeout(() => {
       setMessages(prev => [...prev, { 
         role: 'assistant', 
@@ -22,7 +24,7 @@ export default function Home() {
 
   return (
     <main style={{\{ maxWidth: '800px', margin: '40px auto', padding: '20px', fontFamily: 'sans-serif' \}}}>
-      <h1>Coachlock — Deadlock Hero AI</h1>
+      <h1>Coachlock â€” Deadlock Hero AI</h1>
       <p>Ask questions about hero builds, counters, and abilities based on your curated notes.</p>
       
       <div style={{\{ border: '1px solid #ccc', borderRadius: '8px', padding: '16px', minHeight: '300px', marginBottom: '20px', background: '#f9f9f9' \}}}>
