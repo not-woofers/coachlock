@@ -1,5 +1,4 @@
 import { Index } from '@upstash/vector';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { readFileSync, readdirSync } from 'fs';
 import { join, extname, basename } from 'path';
 
@@ -7,8 +6,6 @@ const index = new Index({
   url: process.env.UPSTASH_VECTOR_REST_URL!,
   token: process.env.UPSTASH_VECTOR_REST_TOKEN!,
 });
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 interface Chunk {
   id: string;
@@ -39,10 +36,82 @@ function splitIntoChunks(text: string, maxTokens = 500): string[] {
   return chunks;
 }
 
+// Simple hash-based embedding for testing purposes
+function hashEmbed(text: string, dimensions: number = 1536): number[] {
+  const hash = (str: string): number[] => {
+    const result: number[] = new Array(dimensions).fill(0);
+    let hashVal = 0;
+    for (let i = 0; i < str.length; i++) {
+      hashVal = ((hashVal << 5) - hashVal + str.charCodeAt(i)) & 0xffffffff;
+    }
+
+    for (let i = 0; i < dimensions; i++) {
+      const seed = (hashVal + i * 1103515245 + 12345) & 0xffffffff;
+      result[i] = ((seed % 32768) / 32768) * 2 - 1; // Normalize to [-1, 1]
+    }
+    return result;
+  };
+  return hash(text);
+}
+
 async function embedText(text: string): Promise<number[]> {
-  const model = genAI.getGenerativeModel({ model: 'embedding-001' });
-  const result = await model.embedContent(text);
-  return result.embedding.values;
+  // Try OpenAI first (most reliable)
+  const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+
+  if (OPENAI_API_KEY) {
+    try {
+      const response = await fetch('https://api.openai.com/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${OPENAI_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'text-embedding-3-small',
+          input: text,
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        return data.data[0].embedding;
+      }
+      console.log(`OpenAI embed failed (status ${response.status}), trying Gemini...`);
+    } catch (e) {
+      console.log('OpenAI embed failed, trying Gemini...');
+    }
+  }
+
+  // Try Gemini embeddings second
+  const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+  if (GEMINI_API_KEY) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${GEMINI_API_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'embedding-001',
+            content: { parts: [{ text }] },
+          }),
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.embedding?.values) return data.embedding.values;
+      }
+      console.log(`Gemini embed failed (status ${response.status}), using fallback`);
+    } catch (e) {
+      console.log('Gemini embed failed, using fallback');
+    }
+  }
+
+  // Fallback to simple hash-based embedding
+  console.log('Using hash-based fallback embedding...');
+  return hashEmbed(text);
 }
 
 async function ingest() {

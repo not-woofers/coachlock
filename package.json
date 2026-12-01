@@ -9,17 +9,17 @@
     "ingest": "tsx scripts/ingest.ts"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "@upstash/vector": "^1.0.0",
     "next": "^14.2.0",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "@upstash/vector": "^1.0.0",
-    "@google/generative-ai": "^0.14.0"
+    "react-dom": "^18.2.0"
   },
   "devDependencies": {
-    "typescript": "^5.0.0",
     "@types/node": "^20.0.0",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
-    "tsx": "^4.0.0"
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0"
   }
 }
