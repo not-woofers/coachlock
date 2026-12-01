@@ -43,11 +43,10 @@ function findRelevantContext(userQuery: string, heroData: Record<string, string>
 export async function POST(req: NextRequest) {
   try {
     const openaiKey = process.env.OPENAI_API_KEY;
-    const geminiKey = process.env.GEMINI_API_KEY;
 
-    if (!openaiKey && !geminiKey) {
+    if (!openaiKey) {
       return NextResponse.json({
-        content: 'No API keys configured. Add OPENAI_API_KEY or GEMINI_API_KEY to Vercel → Settings → Environment Variables.',
+        content: 'No OpenAI API key configured. Add OPENAI_API_KEY to Vercel → Settings → Environment Variables.',
         error: 'NO_API_KEY',
       }, { status: 500 });
     }
@@ -81,19 +80,13 @@ Be concise and practical.`;
       : lastMessage;
 
     try {
-      if (openaiKey) {
-        const response = await generateWithOpenAI(systemPrompt, userPrompt);
-        return NextResponse.json({ content: response, sources });
-      }
-
-      // Fallback to Gemini
-      const response = await generateWithGemini(systemPrompt, userPrompt, geminiKey!);
+      const response = await generateWithOpenAI(systemPrompt, userPrompt);
       return NextResponse.json({ content: response, sources });
     } catch (genError) {
       const err = genError as Error;
       console.error('Generation error:', err);
       return NextResponse.json({
-        content: `AI error: ${err.message}. Check API keys.`,
+        content: `AI error: ${err.message}. Check your OPENAI_API_KEY.`,
         error: 'AI_API_FAILED',
       }, { status: 500 });
     }
@@ -131,47 +124,4 @@ async function generateWithOpenAI(
   if (!res.ok) throw new Error(`OpenAI gen failed: ${res.status}`);
   const data = await res.json();
   return data.choices[0].message.content;
-}
-
-async function generateWithGemini(
-  systemPrompt: string,
-  userPrompt: string,
-  apiKey: string
-): Promise<string> {
-  // Try gemini-pro with v1beta first
-  let url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${apiKey}`;
-  let res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        { role: 'user', parts: [{ text: systemPrompt }, { text: userPrompt }] }
-      ]
-    }),
-  });
-
-  if (res.ok) {
-    const data = await res.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (text) return text;
-  }
-
-  // Fallback: try gemini-1.5-flash
-  url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-  res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        { role: 'user', parts: [{ text: systemPrompt }, { text: userPrompt }] }
-      ]
-    }),
-  });
-
-  if (!res.ok) throw new Error(`Generation failed: ${res.status} ${await res.text()}`);
-
-  const data = await res.json();
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('No response from Gemini');
-  return text;
 }
