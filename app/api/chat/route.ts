@@ -68,10 +68,10 @@ Be concise and practical.`;
       ? `Context from curated guides:\n${context}\n\nQuestion: ${lastMessage}`
       : lastMessage;
 
-    // Try current model names in order (Gemini models change over time)
-    const modelNames = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-latest'];
+    // Try current model names (Gemini models change over time)
+    const modelNames = ['gemini-1.5-flash', 'gemini-pro'];
     let response = '';
-    let lastModelError = '';
+    let errors: string[] = [];
 
     for (const modelName of modelNames) {
       try {
@@ -83,13 +83,14 @@ Be concise and practical.`;
         response = result.response.text();
         break;
       } catch (modelError) {
-        lastModelError = `${modelName}: ${modelError instanceof Error ? modelError.message : String(modelError)}`;
+        errors.push(`${modelName}: ${(modelError as Error).message}`);
       }
     }
 
     if (!response) {
+      console.error('All Gemini models failed:', errors);
       return NextResponse.json({
-        content: `Gemini API error. Tried models: ${lastModelError}`,
+        content: `Gemini API error. Tried models: ${errors.join(', ')}`,
         error: 'GEMINI_API_FAILED',
       }, { status: 500 });
     }
