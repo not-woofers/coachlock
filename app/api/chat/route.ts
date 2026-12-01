@@ -1,16 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
+// Direct Gemini API calls (v1) to avoid SDK version issues
+async function embedText(text: string, apiKey: string): Promise<number[]> {
+  const url = `https://generativelanguage.googleapis.com/v1/models/textembedding-gecko:embedContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: { parts: [{ text }] } }),
+  });
+  if (!res.ok) throw new Error(`Embedding failed: ${res.status}`);
+  const data = await res.json();
+  return data.embedding?.values || data.values || [];
+}
+
+async function generateText(prompt: string, systemPrompt: string, apiKey: string): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        { role: 'user', parts: [{ text: systemPrompt }, { text: prompt }] }
+      ]
+    }),
+  });
+  if (!res.ok) throw new Error(`Generation failed: ${res.status}`);
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+}
+
 export async function POST(req: NextRequest) {
   try {
-    // 1. Validate environment variables with specific error messages
     const geminiKey = process.env.GEMINI_API_KEY;
     if (!geminiKey) {
       return NextResponse.json({
-        content: 'GEMINI_API_KEY is not set in Vercel environment variables. Add it in Vercel Settings → Environment Variables, then redeploy.',
+        content: 'GEMINI_API_KEY is not set. Add to Vercel → Settings → Environment Variables.',
         error: 'MISSING_GEMINI_KEY',
       }, { status: 500 });
     }
@@ -18,7 +45,7 @@ export async function POST(req: NextRequest) {
     const { messages } = await req.json();
     const lastMessage = messages[messages.length - 1]?.content || '';
 
-    // 2. Try to get context from Upstash Vector (optional - fail gracefully)
+    // 1. Get context from Upstash Vector
     let context = '';
     let sources: Array<{ hero?: string; topic?: string }> = [];
 
@@ -30,10 +57,7 @@ export async function POST(req: NextRequest) {
         const { Index } = await import('@upstash/vector');
         const index = new Index({ url: upstashUrl, token: upstashToken });
 
-        const genAI = new GoogleGenerativeAI(geminiKey);
-        const embedModel = genAI.getGenerativeModel({ model: 'textembedding-gecko' });
-        const embedResult = await embedModel.embedContent(lastMessage);
-        const vector = embedResult.embedding.values;
+        const vector = await embedText(lastMessage, geminiKey);
 
         const searchResults = await index.query({
           vector,
@@ -51,14 +75,11 @@ export async function POST(req: NextRequest) {
           topic: r.metadata?.topic as string | undefined,
         }));
       } catch (ragError) {
-        // RAG is optional — continue without context
         console.error('RAG error (continuing without context):', ragError);
       }
     }
 
-    // 3. Generate response with Gemini
-    const genAI = new GoogleGenerativeAI(geminiKey);
-
+    // 2. Generate response with Gemini
     const systemPrompt = `You are Coachlock, an AI assistant for Deadlock (Valve's 6v6 MOBA).
 Answer questions about hero builds, counters, abilities, and strategy using the provided context.
 If the context doesn't contain the answer, say so and give general advice.
@@ -68,41 +89,19 @@ Be concise and practical.`;
       ? `Context from curated guides:\n${context}\n\nQuestion: ${lastMessage}`
       : lastMessage;
 
-    // Try current model names (Gemini models change over time)
-    const modelNames = ['gemini-1.5-flash', 'gemini-pro'];
-    let response = '';
-    let errors: string[] = [];
-
-    for (const modelName of modelNames) {
-      try {
-        const model = genAI.getGenerativeModel({ model: modelName });
-        const result = await model.generateContent([
-          { text: systemPrompt },
-          { text: userPrompt },
-        ]);
-        response = result.response.text();
-        break;
-      } catch (modelError) {
-        errors.push(`${modelName}: ${(modelError as Error).message}`);
-      }
-    }
-
-    if (!response) {
-      console.error('All Gemini models failed:', errors);
+    try {
+      const response = await generateText(userPrompt, systemPrompt, geminiKey);
+      return NextResponse.json({ content: response, sources });
+    } catch (genError) {
       return NextResponse.json({
-        content: `Gemini API error. Tried models: ${errors.join(', ')}`,
+        content: `Gemini API error: ${(genError as Error).message}. Check API key permissions.`,
         error: 'GEMINI_API_FAILED',
       }, { status: 500 });
     }
-
-    return NextResponse.json({
-      content: response,
-      sources,
-    });
   } catch (error) {
     console.error('Chat error:', error);
     return NextResponse.json({
-      content: `Server error: ${error instanceof Error ? error.message : String(error)}`,
+      content: `Server error: ${(error as Error).message}`,
       error: 'INTERNAL_ERROR',
     }, { status: 500 });
   }
