@@ -113,13 +113,13 @@ Be concise and practical.`;
       : lastMessage;
 
     try {
-      // Prefer OpenAI if available
+      // Use OpenAI if available (more reliable)
       if (openaiKey) {
         const response = await generateWithOpenAI(systemPrompt, userPrompt);
         return NextResponse.json({ content: response, sources });
       }
 
-      // Fallback to Gemini
+      // Otherwise use Gemini
       const response = await generateWithGemini(systemPrompt, userPrompt, geminiKey!);
       return NextResponse.json({ content: response, sources });
     } catch (genError) {
@@ -137,14 +137,32 @@ Be concise and practical.`;
   }
 }
 
-// Helper for Gemini embedding
+// Helper for Gemini embedding - using v1beta API with standard embedding-001
 async function embedWithGemini(text: string, apiKey: string): Promise<number[]> {
-  const url = `https://generativelanguage.googleapis.com/v1/models/textembedding-gecko:embedContent?key=${apiKey}`;
-  const res = await fetch(url, {
+  // Try v1beta embedding-001 first (deprecated but still widely available)
+  let url = `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${apiKey}`;
+  let res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content: { parts: [{ text }] } }),
+    body: JSON.stringify({
+      model: { modelName: 'embedding-001' },
+      content: { parts: [{ text }] }
+    }),
   });
+
+  if (res.ok) {
+    const data = await res.json();
+    return data.embedding?.values || data.values || [];
+  }
+
+  // Fallback: try direct POST body format
+  url = `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${apiKey}`;
+  res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+
   if (!res.ok) throw new Error(`Embedding failed: ${res.status}`);
   const data = await res.json();
   return data.embedding?.values || data.values || [];
