@@ -137,33 +137,22 @@ Be concise and practical.`;
   }
 }
 
-// Helper for Gemini embedding - using v1beta API with standard embedding-001
+// Helper for Gemini embedding - using v1beta API with correct format
 async function embedWithGemini(text: string, apiKey: string): Promise<number[]> {
-  // Try v1beta embedding-001 first (deprecated but still widely available)
-  let url = `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${apiKey}`;
-  let res = await fetch(url, {
+  // The v1beta embedding API accepts this format
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${apiKey}`;
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: { modelName: 'embedding-001' },
-      content: { parts: [{ text }] }
+      text,
     }),
   });
 
-  if (res.ok) {
-    const data = await res.json();
-    return data.embedding?.values || data.values || [];
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Embedding failed: ${res.status} ${err}`);
   }
-
-  // Fallback: try direct POST body format
-  url = `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${apiKey}`;
-  res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
-  });
-
-  if (!res.ok) throw new Error(`Embedding failed: ${res.status}`);
   const data = await res.json();
   return data.embedding?.values || data.values || [];
 }
