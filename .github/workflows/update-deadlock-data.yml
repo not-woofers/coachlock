@@ -1,0 +1,38 @@
+name: Update Deadlock Data
+on:
+  schedule:
+    - cron: '0 0 * * *'  # Daily at midnight UTC
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+        fetch-depth: 0
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Install dependencies
+      run: python3 -m pip install requests
+    - name: Clone deadlock-wiki data
+      run: |
+        if [ -d "deadlock-data" ]; then rm -rf deadlock-data; fi
+        git clone --depth=1 https://github.com/deadlock-wiki/deadlock-data.git
+    - name: Generate hero guides
+      run: python3 scripts/generate_guides.py
+    - name: Update RAG index
+      run: |
+        npm install
+        npm run ingest
+    - name: Build and deploy to Vercel
+      run: npm run build
+    - name: Commit changes
+      run: |
+        git config user.name "GitHub Actions"
+        git config user.email "actions@github.com"
+        git add data/
+        git diff --quiet || git commit -m "Daily update: $(date +%Y-%m-%d) 00:00 UTC"
+        git push
