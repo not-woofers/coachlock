@@ -137,15 +137,18 @@ Be concise and practical.`;
   }
 }
 
-// Helper for Gemini embedding - using v1beta API with correct format
+// Helper for Gemini embedding - correct format for embedding-001
 async function embedWithGemini(text: string, apiKey: string): Promise<number[]> {
-  // The v1beta embedding API accepts this format
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${apiKey}`;
+  // The embedding-001 model requires 'content' field with 'parts' array
+  const url = `https://generativelanguage.googleapis.com/v1/models/embedding-001:embedContent?key=${apiKey}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      text,
+      content: {
+        role: 'user',
+        parts: [{ text }]
+      }
     }),
   });
 
