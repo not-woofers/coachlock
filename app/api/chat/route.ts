@@ -77,7 +77,6 @@ export async function POST(req: NextRequest) {
         const { Index } = await import('@upstash/vector');
         const index = new Index({ url: upstashUrl, token: upstashToken });
 
-        // Prefer OpenAI embeddings if available (more reliable)
         const vector = openaiKey
           ? await embedWithOpenAI(lastMessage)
           : await embedWithGemini(lastMessage, geminiKey!);
@@ -120,8 +119,10 @@ Be concise and practical.`;
       const response = await generateWithGemini(systemPrompt, userPrompt, geminiKey!);
       return NextResponse.json({ content: response, sources });
     } catch (genError) {
+      const err = genError as Error;
+      console.error('Generation error:', err);
       return NextResponse.json({
-        content: `AI API error: ${(genError as Error).message}. Check API keys.`,
+        content: `AI error: ${err.message}. Check API keys and enable Generative Language API in Google Cloud Console.`,
         error: 'AI_API_FAILED',
       }, { status: 500 });
     }
@@ -134,16 +135,14 @@ Be concise and practical.`;
   }
 }
 
-// Helper for Gemini embedding - tries multiple model formats
+// Helper for Gemini embedding
 async function embedWithGemini(text: string, apiKey: string): Promise<number[]> {
-  // Try textembedding-gecko first (most modern)
-  const url = `https://generativelanguage.googleapis.com/v1/models/textembedding-gecko:embedContent?key=${apiKey}`;
-  const res = await fetch(url, {
+  // Try textembedding-gecko first
+  let url = `https://generativelanguage.googleapis.com/v1/models/textembedding-gecko:embedContent?key=${apiKey}`;
+  let res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      content: { role: 'user', parts: [{ text }] }
-    }),
+    body: JSON.stringify({ content: { role: 'user', parts: [{ text }] } }),
   });
 
   if (res.ok) {
@@ -152,15 +151,15 @@ async function embedWithGemini(text: string, apiKey: string): Promise<number[]> 
   }
 
   // Fallback: try embedding-001 with v1beta
-  const url2 = `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${apiKey}`;
-  const res2 = await fetch(url2, {
+  url = `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${apiKey}`;
+  res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }),
   });
 
-  if (res2.ok) {
-    const data = await res2.json();
+  if (res.ok) {
+    const data = await res.json();
     if (data.embedding?.values) return data.embedding.values;
   }
 
@@ -173,8 +172,9 @@ async function generateWithGemini(
   userPrompt: string,
   apiKey: string
 ): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-  const res = await fetch(url, {
+  // Try gemini-1.5-flash first
+  let url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+  let res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -183,7 +183,29 @@ async function generateWithGemini(
       ]
     }),
   });
-  if (!res.ok) throw new Error(`Generation failed: ${res.status}`);
+
+  if (res.ok) {
+    const data = await res.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (text) return text;
+  }
+
+  // Fallback: try gemini-pro with v1beta
+  url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${apiKey}`;
+  res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        { role: 'user', parts: [{ text: systemPrompt }, { text: userPrompt }] }
+      ]
+    }),
+  });
+
+  if (!res.ok) throw new Error(`Generation failed: ${res.status} ${await res.text()}`);
+
   const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error('No response from Gemini');
+  return text;
 }
