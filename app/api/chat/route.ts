@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
         const { Index } = await import('@upstash/vector');
         const index = new Index({ url: upstashUrl, token: upstashToken });
 
-        // Use OpenAI embeddings if available (more reliable)
+        // Prefer OpenAI embeddings if available (more reliable)
         const vector = openaiKey
           ? await embedWithOpenAI(lastMessage)
           : await embedWithGemini(lastMessage, geminiKey!);
@@ -113,13 +113,10 @@ Be concise and practical.`;
       : lastMessage;
 
     try {
-      // Use OpenAI if available (more reliable)
       if (openaiKey) {
         const response = await generateWithOpenAI(systemPrompt, userPrompt);
         return NextResponse.json({ content: response, sources });
       }
-
-      // Otherwise use Gemini
       const response = await generateWithGemini(systemPrompt, userPrompt, geminiKey!);
       return NextResponse.json({ content: response, sources });
     } catch (genError) {
@@ -137,27 +134,37 @@ Be concise and practical.`;
   }
 }
 
-// Helper for Gemini embedding - correct format for embedding-001
+// Helper for Gemini embedding - tries multiple model formats
 async function embedWithGemini(text: string, apiKey: string): Promise<number[]> {
-  // The embedding-001 model requires 'content' field with 'parts' array
-  const url = `https://generativelanguage.googleapis.com/v1/models/embedding-001:embedContent?key=${apiKey}`;
+  // Try textembedding-gecko first (most modern)
+  const url = `https://generativelanguage.googleapis.com/v1/models/textembedding-gecko:embedContent?key=${apiKey}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      content: {
-        role: 'user',
-        parts: [{ text }]
-      }
+      content: { role: 'user', parts: [{ text }] }
     }),
   });
 
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Embedding failed: ${res.status} ${err}`);
+  if (res.ok) {
+    const data = await res.json();
+    if (data.embedding?.values) return data.embedding.values;
   }
-  const data = await res.json();
-  return data.embedding?.values || data.values || [];
+
+  // Fallback: try embedding-001 with v1beta
+  const url2 = `https://generativelanguage.googleapis.com/v1beta/models/embedding-001:embedContent?key=${apiKey}`;
+  const res2 = await fetch(url2, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+
+  if (res2.ok) {
+    const data = await res2.json();
+    if (data.embedding?.values) return data.embedding.values;
+  }
+
+  throw new Error(`Embedding failed: ${res.status} ${await res.text()}`);
 }
 
 // Helper for Gemini text generation
