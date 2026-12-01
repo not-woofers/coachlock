@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
         const index = new Index({ url: upstashUrl, token: upstashToken });
 
         const genAI = new GoogleGenerativeAI(geminiKey);
-        const embedModel = genAI.getGenerativeModel({ model: 'embedding-001' });
+        const embedModel = genAI.getGenerativeModel({ model: 'textembedding-gecko' });
         const embedResult = await embedModel.embedContent(lastMessage);
         const vector = embedResult.embedding.values;
 
@@ -78,7 +78,7 @@ Be concise and practical.`;
         const model = genAI.getGenerativeModel({ model: modelName });
         const result = await model.generateContent([
           { text: systemPrompt },
-          { role: 'user', parts: [{ text: userPrompt }] },
+          { text: userPrompt },
         ]);
         response = result.response.text();
         break;
