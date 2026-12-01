@@ -3,42 +3,62 @@ import { NextRequest, NextResponse } from 'next/server';
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
-// Direct Gemini API calls (v1) to avoid SDK version issues
-async function embedText(text: string, apiKey: string): Promise<number[]> {
-  const url = `https://generativelanguage.googleapis.com/v1/models/textembedding-gecko:embedContent?key=${apiKey}`;
-  const res = await fetch(url, {
+// OpenAI embeddings (most reliable fallback)
+async function embedWithOpenAI(text: string): Promise<number[]> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) throw new Error('OPENAI_API_KEY not set');
+
+  const res = await fetch('https://api.openai.com/v1/embeddings', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content: { parts: [{ text }] } }),
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ model: 'text-embedding-3-small', input: text }),
   });
-  if (!res.ok) throw new Error(`Embedding failed: ${res.status}`);
+
+  if (!res.ok) throw new Error(`OpenAI embed failed: ${res.status}`);
   const data = await res.json();
-  return data.embedding?.values || data.values || [];
+  return data.data[0].embedding;
 }
 
-async function generateText(prompt: string, systemPrompt: string, apiKey: string): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-  const res = await fetch(url, {
+// Generate text with OpenAI (most reliable fallback)
+async function generateWithOpenAI(
+  systemPrompt: string,
+  userPrompt: string
+): Promise<string> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) throw new Error('OPENAI_API_KEY not set');
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({
-      contents: [
-        { role: 'user', parts: [{ text: systemPrompt }, { text: prompt }] }
-      ]
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
     }),
   });
-  if (!res.ok) throw new Error(`Generation failed: ${res.status}`);
+
+  if (!res.ok) throw new Error(`OpenAI gen failed: ${res.status}`);
   const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  return data.choices[0].message.content;
 }
 
 export async function POST(req: NextRequest) {
   try {
     const geminiKey = process.env.GEMINI_API_KEY;
-    if (!geminiKey) {
+    const openaiKey = process.env.OPENAI_API_KEY;
+
+    if (!geminiKey && !openaiKey) {
       return NextResponse.json({
-        content: 'GEMINI_API_KEY is not set. Add to Vercel → Settings → Environment Variables.',
-        error: 'MISSING_GEMINI_KEY',
+        content: 'No API keys configured. Add GEMINI_API_KEY and/or OPENAI_API_KEY to Vercel → Settings → Environment Variables.',
+        error: 'NO_API_KEY',
       }, { status: 500 });
     }
 
@@ -57,7 +77,10 @@ export async function POST(req: NextRequest) {
         const { Index } = await import('@upstash/vector');
         const index = new Index({ url: upstashUrl, token: upstashToken });
 
-        const vector = await embedText(lastMessage, geminiKey);
+        // Use OpenAI embeddings if available (more reliable)
+        const vector = openaiKey
+          ? await embedWithOpenAI(lastMessage)
+          : await embedWithGemini(lastMessage, geminiKey!);
 
         const searchResults = await index.query({
           vector,
@@ -79,7 +102,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2. Generate response with Gemini
+    // 2. Generate response with AI
     const systemPrompt = `You are Coachlock, an AI assistant for Deadlock (Valve's 6v6 MOBA).
 Answer questions about hero builds, counters, abilities, and strategy using the provided context.
 If the context doesn't contain the answer, say so and give general advice.
@@ -90,12 +113,19 @@ Be concise and practical.`;
       : lastMessage;
 
     try {
-      const response = await generateText(userPrompt, systemPrompt, geminiKey);
+      // Prefer OpenAI if available
+      if (openaiKey) {
+        const response = await generateWithOpenAI(systemPrompt, userPrompt);
+        return NextResponse.json({ content: response, sources });
+      }
+
+      // Fallback to Gemini
+      const response = await generateWithGemini(systemPrompt, userPrompt, geminiKey!);
       return NextResponse.json({ content: response, sources });
     } catch (genError) {
       return NextResponse.json({
-        content: `Gemini API error: ${(genError as Error).message}. Check API key permissions.`,
-        error: 'GEMINI_API_FAILED',
+        content: `AI API error: ${(genError as Error).message}. Check API keys.`,
+        error: 'AI_API_FAILED',
       }, { status: 500 });
     }
   } catch (error) {
@@ -105,4 +135,38 @@ Be concise and practical.`;
       error: 'INTERNAL_ERROR',
     }, { status: 500 });
   }
+}
+
+// Helper for Gemini embedding
+async function embedWithGemini(text: string, apiKey: string): Promise<number[]> {
+  const url = `https://generativelanguage.googleapis.com/v1/models/textembedding-gecko:embedContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: { parts: [{ text }] } }),
+  });
+  if (!res.ok) throw new Error(`Embedding failed: ${res.status}`);
+  const data = await res.json();
+  return data.embedding?.values || data.values || [];
+}
+
+// Helper for Gemini text generation
+async function generateWithGemini(
+  systemPrompt: string,
+  userPrompt: string,
+  apiKey: string
+): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        { role: 'user', parts: [{ text: systemPrompt }, { text: userPrompt }] }
+      ]
+    }),
+  });
+  if (!res.ok) throw new Error(`Generation failed: ${res.status}`);
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
 }
