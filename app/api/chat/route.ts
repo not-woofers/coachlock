@@ -32,7 +32,7 @@ async function generateWithGemini(
   userPrompt: string,
   apiKey: string
 ): Promise<string> {
-  const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'];
+  const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash'];
   let lastError = '';
 
   for (const model of modelNames) {
