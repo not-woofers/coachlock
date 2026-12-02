@@ -2,6 +2,16 @@
 
 import React, { useState } from 'react';
 
+// Gemini replies in markdown; strip **bold**/*italic* markers for plain chat display
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/\*\*\*(.+?)\*\*\*/g, '$1')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/_(.+?)_/g, '$1');
+}
+
 export default function Home() {
   const [query, setQuery] = useState('');
   const [messages, setMessages] = useState<Array<{ role: string, content: string; sources?: Array<{ hero?: string, topic?: string }> }>>([
@@ -32,7 +42,7 @@ export default function Home() {
       if (res.ok) {
         setMessages(prev => [...prev, {
           role: 'assistant',
-          content: data.content,
+          content: stripMarkdown(data.content ?? ''),
           sources: data.sources,
         }]);
       } else {

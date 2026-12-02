@@ -20,44 +20,89 @@ interface Chunk {
   };
 }
 
-function splitIntoChunks(text: string, maxChars = 2000): string[] {
-  const sentences = text.split(/(?<=[.!?])\s+/).filter(s => s.trim().length > 20);
-  const chunks: string[] = [];
-  let current = '';
+interface SemanticChunk {
+  topic: string;   // e.g. "ability-sleep_dagger", "stats", "overview"
+  text: string;
+}
 
-  for (const sentence of sentences) {
-    if ((current + sentence).length > maxChars) {
-      if (current) chunks.push(current.trim());
-      current = sentence;
-    } else {
-      current += sentence + ' ';
+/**
+ * Split a hero guide into semantic chunks: one per section (##/###),
+ * with the hero name and section header prefixed so each chunk is
+ * self-contained for embedding and retrieval.
+ */
+function splitIntoSemanticChunks(markdown: string, heroName: string): SemanticChunk[] {
+  const chunks: SemanticChunk[] = [];
+
+  // Split on ## and ### headers, keeping the header line
+  const lines = markdown.split('\n');
+  const sections: Array<{ header: string; body: string[] }> = [];
+  let current: { header: string; body: string[] } | null = null;
+
+  for (const line of lines) {
+    const m = line.match(/^(#{2,3})\s+(.*)$/);
+    if (m) {
+      if (current) sections.push(current);
+      current = { header: m[2].trim(), body: [] };
+    } else if (current) {
+      current.body.push(line);
     }
   }
-  if (current) chunks.push(current.trim());
+  if (current) sections.push(current);
+
+  for (const section of sections) {
+    const body = section.body.join('\n').trim();
+    if (body.length < 40) continue; // skip tiny sections
+    // Prefix with hero + section title so embeddings are self-contained
+    const text = `${heroName} — ${section.header}\n${body}`;
+    chunks.push({ topic: slugify(section.header), text });
+  }
+
+  // If no sections matched (tiny file), fall back to whole doc
+  if (chunks.length === 0) {
+    chunks.push({ topic: 'guide', text: markdown.trim() });
+  }
 
   return chunks;
 }
 
+function slugify(s: string): string {
+  return s.toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'section';
+}
+
 async function embedText(text: string, apiKey: string): Promise<number[]> {
-  const res = await fetch(
-    `${GEMINI_BASE}/models/gemini-embedding-001:embedContent?key=${apiKey}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        content: { parts: [{ text }] },
-        outputDimensionality: 1536,
-      }),
+  const MAX_ATTEMPTS = 6;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const res = await fetch(
+      `${GEMINI_BASE}/models/gemini-embedding-001:embedContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: { parts: [{ text }] },
+          outputDimensionality: 1536,
+        }),
+      }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const values = data.embedding?.values;
+      if (!values || values.length !== 1536) throw new Error('Unexpected embedding dimensions');
+      return values;
     }
-  );
-  if (!res.ok) {
+    // Retry on 429 (free-tier RPM limit) with exponential backoff
+    if (res.status === 429 && attempt < MAX_ATTEMPTS) {
+      const delay = Math.min(30000, 2000 * 2 ** (attempt - 1));
+      console.log(`  429 rate-limited, retrying in ${delay / 1000}s (attempt ${attempt}/${MAX_ATTEMPTS})`);
+      await new Promise(r => setTimeout(r, delay));
+      continue;
+    }
     const err = await res.text();
     throw new Error(`Embedding API error: ${res.status} ${err.slice(0, 200)}`);
   }
-  const data = await res.json();
-  const values = data.embedding?.values;
-  if (!values || values.length !== 1536) throw new Error('Unexpected embedding dimensions');
-  return values;
+  throw new Error('Embedding failed after retries');
 }
 
 async function ingest() {
@@ -90,18 +135,18 @@ async function ingest() {
       const content = readFileSync(join(dataDir, file), 'utf-8');
       const heroName = basename(file, ext).replace(/_/g, ' ').replace(/-/g, ' ');
 
-      const chunks = splitIntoChunks(content);
+      const chunks = splitIntoSemanticChunks(content, heroName);
       console.log(`Processing ${file}: ${chunks.length} chunks`);
 
       for (let i = 0; i < chunks.length; i++) {
-        const vector = await embedText(chunks[i], apiKey);
+        const vector = await embedText(chunks[i].text, apiKey);
         allChunks.push({
           id: `${file}-${i}`,
           vector,
           metadata: {
             hero: heroName,
-            topic: `chunk-${i}`,
-            text: chunks[i],
+            topic: chunks[i].topic,
+            text: chunks[i].text,
             source: file,
           },
         });
