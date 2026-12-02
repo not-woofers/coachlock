@@ -7,6 +7,8 @@ const index = new Index({
   token: process.env.UPSTASH_VECTOR_REST_TOKEN!,
 });
 
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+
 interface Chunk {
   id: string;
   vector: number[];
@@ -18,17 +20,17 @@ interface Chunk {
   };
 }
 
-function splitIntoChunks(text: string, maxTokens = 500): string[] {
-  const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 20);
+function splitIntoChunks(text: string, maxChars = 2000): string[] {
+  const sentences = text.split(/(?<=[.!?])\s+/).filter(s => s.trim().length > 20);
   const chunks: string[] = [];
   let current = '';
 
   for (const sentence of sentences) {
-    if ((current + sentence).length > maxTokens * 4) {
+    if ((current + sentence).length > maxChars) {
       if (current) chunks.push(current.trim());
       current = sentence;
     } else {
-      current += sentence + '. ';
+      current += sentence + ' ';
     }
   }
   if (current) chunks.push(current.trim());
@@ -36,87 +38,46 @@ function splitIntoChunks(text: string, maxTokens = 500): string[] {
   return chunks;
 }
 
-// Simple hash-based embedding for testing purposes
-function hashEmbed(text: string, dimensions: number = 1536): number[] {
-  const hash = (str: string): number[] => {
-    const result: number[] = new Array(dimensions).fill(0);
-    let hashVal = 0;
-    for (let i = 0; i < str.length; i++) {
-      hashVal = ((hashVal << 5) - hashVal + str.charCodeAt(i)) & 0xffffffff;
+async function embedText(text: string, apiKey: string): Promise<number[]> {
+  const res = await fetch(
+    `${GEMINI_BASE}/models/gemini-embedding-001:embedContent?key=${apiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        content: { parts: [{ text }] },
+        outputDimensionality: 1536,
+      }),
     }
-
-    for (let i = 0; i < dimensions; i++) {
-      const seed = (hashVal + i * 1103515245 + 12345) & 0xffffffff;
-      result[i] = ((seed % 32768) / 32768) * 2 - 1; // Normalize to [-1, 1]
-    }
-    return result;
-  };
-  return hash(text);
-}
-
-async function embedText(text: string): Promise<number[]> {
-  // Try OpenAI first (most reliable)
-  const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-
-  if (OPENAI_API_KEY) {
-    try {
-      const response = await fetch('https://api.openai.com/v1/embeddings', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${OPENAI_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'text-embedding-3-small',
-          input: text,
-        }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        return data.data[0].embedding;
-      }
-      console.log(`OpenAI embed failed (status ${response.status}), trying Gemini...`);
-    } catch (e) {
-      console.log('OpenAI embed failed, trying Gemini...');
-    }
+  );
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Embedding API error: ${res.status} ${err.slice(0, 200)}`);
   }
-
-  // Try Gemini embeddings second
-  const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-
-  if (GEMINI_API_KEY) {
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1/models/textembedding-gecko:embedContent?key=${GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            content: { parts: [{ text }] },
-          }),
-        }
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.embedding?.values) return data.embedding.values;
-      }
-      console.log(`Gemini embed failed (status ${response.status}), using fallback`);
-    } catch (e) {
-      console.log('Gemini embed failed, using fallback');
-    }
-  }
-
-  // Fallback to simple hash-based embedding
-  console.log('Using hash-based fallback embedding...');
-  return hashEmbed(text);
+  const data = await res.json();
+  const values = data.embedding?.values;
+  if (!values || values.length !== 1536) throw new Error('Unexpected embedding dimensions');
+  return values;
 }
 
 async function ingest() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.error('GEMINI_API_KEY is not set.');
+    process.exit(1);
+  }
+
   const dataDir = join(process.cwd(), 'data');
 
   try {
+    // Reset: remove stale vectors (previous hash-based ingestion was invalid)
+    try {
+      await index.reset();
+      console.log('Reset index (cleared stale vectors)');
+    } catch (resetErr) {
+      console.warn('Index reset failed (may be unsupported on this tier):', resetErr);
+    }
+
     const files = readdirSync(dataDir);
     console.log(`Found ${files.length} files in /data`);
 
@@ -133,7 +94,7 @@ async function ingest() {
       console.log(`Processing ${file}: ${chunks.length} chunks`);
 
       for (let i = 0; i < chunks.length; i++) {
-        const vector = await embedText(chunks[i]);
+        const vector = await embedText(chunks[i], apiKey);
         allChunks.push({
           id: `${file}-${i}`,
           vector,
@@ -160,7 +121,7 @@ async function ingest() {
       console.log(`Upserted batch ${i / batchSize + 1}/${Math.ceil(allChunks.length / batchSize)}`);
     }
 
-    console.log(`✅ Ingested ${allChunks.length} chunks from ${files.length} files`);
+    console.log(`✅ Ingested ${allChunks.length} chunks from ${files.length} files with gemini-embedding-001 (1536d)`);
   } catch (error) {
     console.error('Ingestion failed:', error);
     process.exit(1);
