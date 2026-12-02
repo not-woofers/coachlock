@@ -191,10 +191,9 @@ def main():
     for key, hero in heroes.items():
         if not hero.get("IsSelectable") or hero.get("IsDisabled"):
             continue
-        if hero.get("InDevelopment") or hero.get("InHeroLabs"):
-            continue
         name = hero.get("Name") or key
-        if name.lower() in ("targetdummy", "silver (transformed)"):
+        if name.lower() in ("targetdummy", "silver (transformed)",
+                            "generic person"):
             continue
         slug = name.lower().replace(" ", "_").replace("&", "and")
         slug = unicodedata.normalize("NFKD", slug).encode("ascii", "ignore").decode()
