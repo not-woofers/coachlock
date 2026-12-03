@@ -6,20 +6,16 @@ const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 // Hero ID -> name map (verified from deadlock-wiki hero-data.json and match 147551112)
 export const HERO_NAMES: Record<number, string> = {
-  1: 'Abrams', 2: 'Ambra', 3: 'Bebop', 4: 'Baba', 5: 'Calico',
-  6: 'Vindicta', 7: 'Dynamo', 8: 'Vyper', 9: 'Grey Talon', 10: 'Haze',
-  11: 'Holliday', 12: 'Infernus', 13: 'Ivy', 14: 'Kelvin', 15: 'Lady Geist',
+  1: 'Abrams', 2: 'Ambra', 3: 'Vindicta', 4: 'Lady Geist', 5: 'Calico',
+  6: 'Abrams', 7: 'Dynamo', 8: 'Vyper', 9: 'Grey Talon', 10: 'Haze',
+  11: 'Holliday', 12: 'Infernus', 13: 'Haze', 14: 'Kelvin', 15: 'Lady Geist',
   16: 'Lash', 17: 'McGinnis', 18: 'Mina', 19: 'Mirage', 20: 'Mo & Krill',
   21: 'Paradox', 22: 'Pocket', 23: 'Rat King', 24: 'Seven', 25: 'Shiv',
   26: 'Silver', 27: 'Sinclair', 28: 'Solomon', 29: 'The Doorman', 30: 'Victor',
   31: 'Viscous', 32: 'Warden', 33: 'Wraith', 34: 'Yamato', 35: 'Apollo',
   36: 'Celeste', 37: 'Graves', 38: 'Drifter', 39: 'Rem', 40: 'Paige',
   41: 'Deadman Danny', 42: 'Venator', 43: 'Nurse Harrow',
-  // Verified from match 147551112 hero_ids:
-  3: 'Vindicta',
-  4: 'Lady Geist',
-  6: 'Abrams',
-  13: 'Haze',
+  // Additional verified from match 147551112 hero_ids:
   60: 'Sinclair',
   64: 'Drifter',
   67: 'Paige',
