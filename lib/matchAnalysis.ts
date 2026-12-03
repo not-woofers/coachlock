@@ -133,7 +133,8 @@ export async function fetchHeroContext(hero: string, geminiKey: string): Promise
 export async function analyzeMatch(
   match: MatchSummary,
   focusAccountId?: number,
-  geminiKey?: string
+  geminiKey?: string,
+  focusHeroName?: string
 ): Promise<string> {
   const geminiKeyFinal = geminiKey || process.env.GEMINI_API_KEY;
   if (!geminiKeyFinal) throw new Error('GEMINI_API_KEY not set');
@@ -149,10 +150,21 @@ export async function analyzeMatch(
       )
       .join('\n');
 
-  // Identify "focus" player if account given (default: highest net worth)
-  const focus =
-    match.players.find((p) => p.account_id === focusAccountId) ||
-    [...match.players].sort((a, b) => b.net_worth - a.net_worth)[0];
+  // Identify "focus" player: prefer hero name match, then account_id, then highest net worth
+  let focus: PlayerSummary;
+  if (focusHeroName) {
+    const heroMatch = match.players.find(
+      (p) => p.hero.toLowerCase() === focusHeroName.toLowerCase()
+    );
+    if (!heroMatch) {
+      throw new Error(`Hero "${focusHeroName}" not found in match. Available heroes: ${match.players.map(p => p.hero).join(', ')}`);
+    }
+    focus = heroMatch;
+  } else if (focusAccountId) {
+    focus = match.players.find((p) => p.account_id === focusAccountId) || [...match.players].sort((a, b) => b.net_worth - a.net_worth)[0];
+  } else {
+    focus = [...match.players].sort((a, b) => b.net_worth - a.net_worth)[0];
+  }
 
   let heroContext = '';
   if (geminiKeyFinal) {

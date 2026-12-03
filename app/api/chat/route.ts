@@ -118,10 +118,20 @@ export async function POST(req: NextRequest) {
     const matchIdMatch = lastMessage.match(/\b(\d{8,12})\b/);
     const asksAboutMatch = /match|analyze|analys|review|postmortem|game\b/i.test(lastMessage);
 
+    // Detect if user specified which hero they played: "as Drifter", "I was Drifter", "I played Drifter", "as drifter"
+    const heroSpecifiedMatch = lastMessage.match(/\b(?:as|i\s+was|i\s+played)\s+([a-zA-Z\s&]+)/i);
+    let focusHeroName: string | undefined;
+    if (heroSpecifiedMatch) {
+      focusHeroName = heroSpecifiedMatch[1].trim().replace(/[.!?]+$/, '');
+      // Normalize: capitalize each word
+      focusHeroName = focusHeroName.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+    }
+
     if (matchIdMatch && asksAboutMatch) {
       try {
         const match = await fetchMatch(matchIdMatch[1]);
-        const analysis = await analyzeMatch(match, undefined, geminiKey);
+        // Pass focusHeroName to analyzeMatch so it can find the right player
+        const analysis = await analyzeMatch(match, undefined, geminiKey, focusHeroName);
         return NextResponse.json({
           content: analysis,
           sources: [{ hero: 'match analysis', topic: `match ${match.match_id}` }],
