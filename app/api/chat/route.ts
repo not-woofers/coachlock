@@ -65,6 +65,48 @@ async function generateWithGemini(
   throw new Error(`All Gemini models failed — ${lastError}`);
 }
 
+// Generate text with conversation history
+async function generateWithGeminiWithHistory(
+  systemPrompt: string,
+  conversationHistory: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>,
+  userPrompt: string,
+  apiKey: string
+): Promise<string> {
+  const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash'];
+  let lastError = '';
+
+  for (const model of modelNames) {
+    const res = await fetch(`${GEMINI_BASE}/models/${model}:generateContent?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [
+          ...conversationHistory,
+          { role: 'user', parts: [{ text: userPrompt }] }
+        ],
+      }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (text) return text;
+      lastError = `${model}: empty response`;
+      continue;
+    }
+
+    const body = await res.text();
+    lastError = `${model}: ${res.status} ${body.slice(0, 200)}`;
+
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`Gemini rejected the API key (${res.status}). Generate a new key at https://aistudio.google.com/apikey.`);
+    }
+  }
+
+  throw new Error(`All Gemini models failed — ${lastError}`);
+}
+
 // Keyword-matching fallback context, read from /data at request time
 function loadHeroData(): Record<string, string> {
   const data: Record<string, string> = {};
@@ -118,13 +160,19 @@ export async function POST(req: NextRequest) {
     const matchIdMatch = lastMessage.match(/\b(\d{8,12})\b/);
     const asksAboutMatch = /match|analyze|analys|review|postmortem|game\b/i.test(lastMessage);
 
-    // Detect if user specified which hero they played: "as Drifter", "I was Drifter", "I played Drifter", "as drifter"
-    const heroSpecifiedMatch = lastMessage.match(/\b(?:as|i\s+was|i\s+played)\s+([a-zA-Z\s&]+)/i);
+    // Detect if user specified which hero they played:
+    // "as Drifter", "as Drifter", "I was Drifter", "I played Drifter", or just "Drifter" at end
+    const heroSpecifiedMatch = lastMessage.match(/\b(?:as|i\s+was|i\s+played)\s+([a-zA-Z\s&]+)/i) ||
+                               lastMessage.match(/\b(\d{8,12})\s+([a-zA-Z\s&]+)$/i);
     let focusHeroName: string | undefined;
     if (heroSpecifiedMatch) {
-      focusHeroName = heroSpecifiedMatch[1].trim().replace(/[.!?]+$/, '');
-      // Normalize: capitalize each word
-      focusHeroName = focusHeroName.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+      // Group 1 if first regex matched, group 2 if second regex matched
+      const heroName = heroSpecifiedMatch[1] || heroSpecifiedMatch[2];
+      if (heroName) {
+        focusHeroName = heroName.trim().replace(/[.!?]+$/, '');
+        // Normalize: capitalize each word
+        focusHeroName = focusHeroName.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+      }
     }
 
     if (matchIdMatch && asksAboutMatch) {
@@ -187,18 +235,25 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2. Generate the answer
+    // 2. Generate the answer with full conversation history
     const systemPrompt = `You are Coachlock, an AI assistant for Deadlock (Valve's 6v6 MOBA).
 Answer questions about hero builds, counters, abilities, and strategy using the provided context.
 If the context doesn't contain the answer, say so and give general advice.
-Be concise and practical.`;
+Be concise and practical.
+Remember previous messages in this conversation for context.`;
+
+    // Build conversation history for Gemini
+    const conversationHistory = messages.slice(-10).map((m: { role: string; content: string }) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }]
+    }));
 
     const userPrompt = context
       ? `Context from curated guides:\n${context}\n\nQuestion: ${lastMessage}`
       : lastMessage;
 
     try {
-      const response = await generateWithGemini(systemPrompt, userPrompt, geminiKey);
+      const response = await generateWithGeminiWithHistory(systemPrompt, conversationHistory, userPrompt, geminiKey);
       return NextResponse.json({ content: response, sources });
     } catch (genError) {
       console.error('Generation error:', genError);
