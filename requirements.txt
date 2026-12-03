@@ -1,0 +1,6 @@
+aiohttp>=3.9.0
+flask>=3.0.0
+flask-cors>=4.0.0
+pyjwt>=2.8.0
+bcrypt>=4.0.0
+python-dotenv>=1.0.0

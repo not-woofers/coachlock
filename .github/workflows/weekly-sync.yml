@@ -1,0 +1,59 @@
+name: Weekly Data Sync
+
+on:
+  schedule:
+    - cron: '0 2 * * 0'  # Every Sunday at 2 AM UTC
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  sync-game-data:
+    name: Sync Game Data & Ingest to Vector DB
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      UPSTASH_VECTOR_REST_URL: ${{ secrets.UPSTASH_VECTOR_REST_URL }}
+      UPSTASH_VECTOR_REST_TOKEN: ${{ secrets.UPSTASH_VECTOR_REST_TOKEN }}
+      RAW_DATA_DIR: deadlock-data-raw
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Fetch latest game data from deadlock-wiki
+        run: |
+          mkdir -p deadlock-data-raw
+          curl -sL "https://raw.githubusercontent.com/deadlock-wiki/deadlock-data/master/data/json/hero-data.json" -o deadlock-data-raw/hero-data.json
+          curl -sL "https://raw.githubusercontent.com/deadlock-wiki/deadlock-data/master/data/json/ability-data.json" -o deadlock-data-raw/ability-data.json
+          curl -sL "https://raw.githubusercontent.com/deadlock-wiki/deadlock-data/master/data/json/item-data.json" -o deadlock-data-raw/item-data.json
+          curl -sL "https://raw.githubusercontent.com/deadlock-wiki/deadlock-data/master/data/json/english.json" -o deadlock-data-raw/english.json
+          curl -sL "https://raw.githubusercontent.com/deadlock-wiki/deadlock-data/master/data/json/hero-meaningful-stats.json" -o deadlock-data-raw/hero-meaningful-stats.json
+          ls -la deadlock-data-raw/
+
+      - name: Generate hero guides
+        run: |
+          python -I scripts/generate_guides.py deadlock-data-raw data
+
+      - name: Ingest to vector database
+        run: |
+          python -I scripts/ingest_all_game_data.py
+
+      - name: Commit and push updated guides
+        run: |
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add data/
+          git diff --quiet && echo "No changes to commit" || (git commit -m "Weekly data sync: $(date +%Y-%m-%d)" && git push)
