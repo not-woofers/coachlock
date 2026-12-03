@@ -134,7 +134,8 @@ export async function analyzeMatch(
   match: MatchSummary,
   focusAccountId?: number,
   geminiKey?: string,
-  focusHeroName?: string
+  focusHeroName?: string,
+  conversationHistory?: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>
 ): Promise<string> {
   const geminiKeyFinal = geminiKey || process.env.GEMINI_API_KEY;
   if (!geminiKeyFinal) throw new Error('GEMINI_API_KEY not set');
@@ -205,7 +206,10 @@ Analyze the focus player's performance: what went well, what went wrong, and 3 c
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          contents: [
+            ...(conversationHistory || []),
+            { role: 'user', parts: [{ text: userPrompt }] }
+          ],
         }),
       }
     );

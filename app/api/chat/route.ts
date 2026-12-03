@@ -161,25 +161,34 @@ export async function POST(req: NextRequest) {
     const asksAboutMatch = /match|analyze|analys|review|postmortem|game\b/i.test(lastMessage);
 
     // Detect if user specified which hero they played:
-    // "as Drifter", "as Drifter", "I was Drifter", "I played Drifter", or just "Drifter" at end
-    const heroSpecifiedMatch = lastMessage.match(/\b(?:as|i\s+was|i\s+played)\s+([a-zA-Z\s&]+)/i) ||
-                               lastMessage.match(/\b(\d{8,12})\s+([a-zA-Z\s&]+)$/i);
+    // "as Drifter", "I was Drifter", "I played Drifter", or "match ID HeroName"
     let focusHeroName: string | undefined;
-    if (heroSpecifiedMatch) {
-      // Group 1 if first regex matched, group 2 if second regex matched
-      const heroName = heroSpecifiedMatch[1] || heroSpecifiedMatch[2];
-      if (heroName) {
-        focusHeroName = heroName.trim().replace(/[.!?]+$/, '');
-        // Normalize: capitalize each word
-        focusHeroName = focusHeroName.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
-      }
+    const heroSpecifiedMatch1 = lastMessage.match(/\b(?:as|i\s+was|i\s+played)\s+([a-zA-Z\s&]+)/i);
+    const heroSpecifiedMatch2 = lastMessage.match(/\b(\d{8,12})\s+([a-zA-Z\s&]+)$/i);
+
+    if (heroSpecifiedMatch1) {
+      // Format: "as Drifter", "I was Drifter", "I played Drifter"
+      focusHeroName = heroSpecifiedMatch1[1].trim().replace(/[.!?]+$/, '');
+    } else if (heroSpecifiedMatch2) {
+      // Format: "matchID HeroName" at end
+      focusHeroName = heroSpecifiedMatch2[2].trim().replace(/[.!?]+$/, '');
+    }
+
+    if (focusHeroName) {
+      // Normalize: capitalize each word
+      focusHeroName = focusHeroName.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
     }
 
     if (matchIdMatch && asksAboutMatch) {
       try {
         const match = await fetchMatch(matchIdMatch[1]);
+        // Build conversation history for Gemini (last 10 messages)
+        const conversationHistory = messages.slice(-10).map((m: { role: string; content: string }) => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: m.content }]
+        }));
         // Pass focusHeroName to analyzeMatch so it can find the right player
-        const analysis = await analyzeMatch(match, undefined, geminiKey, focusHeroName);
+        const analysis = await analyzeMatch(match, undefined, geminiKey, focusHeroName, conversationHistory);
         return NextResponse.json({
           content: analysis,
           sources: [{ hero: 'match analysis', topic: `match ${match.match_id}` }],
