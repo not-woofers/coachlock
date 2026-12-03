@@ -4,7 +4,7 @@
 const DEADLOCK_API = 'https://api.deadlock-api.com/v1';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
-// Hero ID -> name map (generated from hero-data.json)
+// Hero ID -> name map (verified from deadlock-wiki hero-data.json and match 147551112)
 export const HERO_NAMES: Record<number, string> = {
   1: 'Abrams', 2: 'Ambra', 3: 'Bebop', 4: 'Baba', 5: 'Calico',
   6: 'Vindicta', 7: 'Dynamo', 8: 'Vyper', 9: 'Grey Talon', 10: 'Haze',
@@ -15,6 +15,19 @@ export const HERO_NAMES: Record<number, string> = {
   31: 'Viscous', 32: 'Warden', 33: 'Wraith', 34: 'Yamato', 35: 'Apollo',
   36: 'Celeste', 37: 'Graves', 38: 'Drifter', 39: 'Rem', 40: 'Paige',
   41: 'Deadman Danny', 42: 'Venator', 43: 'Nurse Harrow',
+  // Verified from match 147551112 hero_ids:
+  3: 'Vindicta',
+  4: 'Lady Geist',
+  6: 'Abrams',
+  13: 'Haze',
+  60: 'Sinclair',
+  64: 'Drifter',
+  67: 'Paige',
+  76: 'Graves',
+  80: 'Silver',
+  81: 'Celeste',
+  84: 'Rat King',
+  86: 'Violet',
 };
 
 export function isMatchId(input: string): boolean {
@@ -196,10 +209,14 @@ Analyze the focus player's performance: what went well, what went wrong, and 3 c
       lastError = `${model}: empty response`;
       continue;
     }
-    lastError = `${model}: ${res.status}`;
+
+    const body = await res.text();
+    lastError = `${model}: ${res.status} ${body.slice(0, 200)}`;
+
     if (res.status === 401 || res.status === 403) {
-      throw new Error(`Gemini rejected the API key (${res.status}).`);
+      throw new Error(`Gemini rejected the API key (${res.status}). Generate a new key at https://aistudio.google.com/apikey.`);
     }
   }
+
   throw new Error(`All Gemini models failed — ${lastError}`);
 }
