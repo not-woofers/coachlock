@@ -226,14 +226,15 @@ async def upsert_all(session, url, token, chunks, api_key):
 
 # ── Main ────────────────────────────────────────────────────────
 async def main():
-    if len(sys.argv) < 4:
-        print("Usage: python ingest_all.py <GEMINI_KEY> <UPSTASH_URL> <UPSTASH_TOKEN> [raw_data_dir]")
-        sys.exit(1)
+    # Read from environment variables
+    api_key = os.getenv("GEMINI_API_KEY")
+    upstash_url = os.getenv("UPSTASH_VECTOR_REST_URL", "").rstrip("/")
+    upstash_token = os.getenv("UPSTASH_VECTOR_REST_TOKEN")
+    raw_dir = Path(os.getenv("RAW_DATA_DIR", "deadlock-data-raw"))
 
-    api_key = sys.argv[1]
-    upstash_url = sys.argv[2].rstrip("/")
-    upstash_token = sys.argv[3]
-    raw_dir = Path(sys.argv[4]) if len(sys.argv) > 4 else Path("deadlock-data-raw")
+    if not api_key or not upstash_url or not upstash_token:
+        print("Missing required env vars: GEMINI_API_KEY, UPSTASH_VECTOR_REST_URL, UPSTASH_VECTOR_REST_TOKEN")
+        sys.exit(1)
 
     # Load raw data
     with open(raw_dir / "hero-data.json", encoding="utf-8") as f:
