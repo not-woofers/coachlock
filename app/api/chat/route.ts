@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFileSync, readdirSync } from 'fs';
 import { join, extname, basename } from 'path';
+import { isMatchId, fetchMatch, analyzeMatch } from '@/lib/matchAnalysis';
 
 export const dynamic = 'force-dynamic';
 
@@ -112,6 +113,26 @@ export async function POST(req: NextRequest) {
 
     const { messages } = await req.json();
     const lastMessage: string = messages[messages.length - 1]?.content || '';
+
+    // ── Match ID detection: route to match analysis instead of RAG chat ──
+    const matchIdMatch = lastMessage.match(/\b(\d{8,12})\b/);
+    const asksAboutMatch = /match|analyze|analys|review|postmortem|game\b/i.test(lastMessage);
+
+    if (matchIdMatch && asksAboutMatch) {
+      try {
+        const match = await fetchMatch(matchIdMatch[1]);
+        const analysis = await analyzeMatch(match, undefined, geminiKey);
+        return NextResponse.json({
+          content: analysis,
+          sources: [{ hero: 'match analysis', topic: `match ${match.match_id}` }],
+        });
+      } catch (matchErr) {
+        return NextResponse.json({
+          content: `Could not analyze match ${matchIdMatch[1]}: ${(matchErr as Error).message}`,
+          error: 'MATCH_ANALYSIS_FAILED',
+        }, { status: 404 });
+      }
+    }
 
     // 1. RAG context: Upstash vector search first, keyword matching as fallback
     let context = '';
