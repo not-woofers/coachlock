@@ -34,24 +34,12 @@ JWT_ALGO = "HS256"
 TOKEN_TTL = timedelta(days=30)
 DB_PATH = Path("data/coachlock.db")
 
-# Tracker API endpoints (need API keys from providers)
+# Tracker API endpoints - using deadlock-api.com (free, no key needed)
 TRACKERS = {
-    "deadlock_gg": {
-        "base": "https://api.deadlock.gg/v1",
+    "deadlock_api": {
+        "base": "https://api.deadlock-api.com/v1",
         "match": "/matches/{match_id}",
-        "player": "/players/{account_id}",
-        "headers": {"Authorization": "Bearer {DEADLOCK_GG_API_KEY}"}
-    },
-    "tracker_gg": {
-        "base": "https://public-api.tracker.gg/v2/deadlock",
-        "match": "/matches/{match_id}",
-        "player": "/players/{account_id}",
-        "headers": {"TRN-Api-Key": "{TRACKER_GG_API_KEY}"}
-    },
-    "opendota_style": {
-        "base": "https://api.opendota.com/api",
-        "match": "/matches/{match_id}",
-        "player": "/players/{account_id}",
+        "player_history": "/players/{account_id}/match-history",
         "headers": {}
     }
 }
@@ -147,36 +135,25 @@ def require_auth(f):
         return f(*args, **kwargs)
     return wrapper
 
-# ── Tracker API Clients ────────────────────────────────────────
+# ── Tracker API Client (deadlock-api.com - free, no key) ─────────
 class TrackerClient:
-    def __init__(self, name: str):
-        self.name = name
+    def __init__(self, name: str = "deadlock_api"):
         self.cfg = TRACKERS[name]
-        self.api_key = os.getenv(f"{name.upper()}_API_KEY")
-        if not self.api_key and self.name != "opendota_style":
-            raise ValueError(f"Missing API key for {name}")
-
-    def headers(self) -> dict:
-        h = {}
-        for k, v in self.cfg["headers"].items():
-            h[k] = v.format(**{f"{self.name.upper()}_API_KEY": self.api_key})
-        return h
 
     async def fetch_match(self, session: aiohttp.ClientSession, match_id: str) -> dict:
         url = self.cfg["base"] + self.cfg["match"].format(match_id=match_id)
-        async with aiohttp.ClientSession() as s:
-            async with s.get(url, headers=self.headers()) as resp:
-                if resp.status == 404:
-                    raise ValueError("Match not found")
-                resp.raise_for_status()
-                return await resp.json()
+        async with session.get(url) as resp:
+            if resp.status == 404:
+                raise ValueError("Match not found")
+            resp.raise_for_status()
+            return await resp.json()
 
-    async def fetch_player(self, session: aiohttp.ClientSession, account_id: str) -> dict:
-        url = self.cfg["base"] + self.cfg["player"].format(account_id=account_id)
-        async with aiohttp.ClientSession() as s:
-            async with s.get(url, headers=self.headers()) as resp:
-                resp.raise_for_status()
-                return await resp.json()
+    async def fetch_player_history(self, session: aiohttp.ClientSession, account_id: str, limit: int = 20) -> dict:
+        url = self.cfg["base"] + self.cfg["player_history"].format(account_id=account_id)
+        params = {"limit": limit}
+        async with session.get(url, params=params) as resp:
+            resp.raise_for_status()
+            return await resp.json()
 
 # ── Match Analysis with RAG ─────────────────────────────────────
 async def analyze_match(
@@ -318,10 +295,10 @@ def hero_stats(hero_name):
 # ── Background Task ─────────────────────────────────────────────
 async def fetch_and_analyze(match_id: str, user_id: str, source: str):
     """Background task: fetch match data → analyze → store analysis."""
-    tracker = TrackerClient("deadlock_gg")  # or detect from source
     async with aiohttp.ClientSession() as session:
+        tracker = TrackerClient("deadlock_api")
         try:
-            match_data = await tracker.fetch_match(aiohttp.ClientSession(), match_id)
+            match_data = await tracker.fetch_match(session, match_id)
             # Store raw match data
             DB.execute("UPDATE matches SET match_data=?, fetched_at=? WHERE match_id=?",
                        (json.dumps(match_data), datetime.utcnow().isoformat(), match_id))
@@ -330,8 +307,8 @@ async def fetch_and_analyze(match_id: str, user_id: str, source: str):
             # Analyze
             analysis = await analyze_match(
                 match_data, user_id,
-                upstash_url=os.getenv("UPSTASH_URL"),
-                upstash_token=os.getenv("UPSTASH_TOKEN"),
+                upstash_url=os.getenv("UPSTASH_VECTOR_REST_URL"),
+                upstash_token=os.getenv("UPSTASH_VECTOR_REST_TOKEN"),
                 gemini_key=os.getenv("GEMINI_API_KEY")
             )
             # Store analysis
