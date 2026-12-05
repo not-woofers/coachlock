@@ -69,7 +69,7 @@ Be concise and practical.`;
       : lastMessage;
 
     // Try current model names in order (Gemini models change over time)
-    const modelNames = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-1.0-pro'];
+    const modelNames = ['gemini-2.0-flash-exp', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-1.0-pro'];
     let response = '';
     let errors: string[] = [];
 
