@@ -185,37 +185,67 @@ function ChatInterface({
   handleSubmit: (e: React.FormEvent) => void;
 }) {
   return (
-    <div style={{ border: '1px solid #e5e5e5', borderRadius: '12px', padding: '16px', minHeight: '450px', maxHeight: '550px', overflowY: 'auto', background: '#fafafa' }}>
-      {messages.map((m, i) => (
-        <div key={i} style={{ margin: '14px 0', textAlign: m.role === 'user' ? 'right' : 'left' }}>
-          <div style={{
-            display: 'inline-block',
-            padding: '12px 16px',
-            borderRadius: '16px',
-            background: m.role === 'user' ? '#0070f3' : '#fff',
-            color: m.role === 'user' ? '#fff' : '#111',
-            maxWidth: '85%',
-            textAlign: 'left',
-            wordBreak: 'break-word',
-            boxShadow: m.role === 'user' ? 'none' : '0 1px 3px rgba(0,0,0,0.08)',
-            border: m.role === 'user' ? 'none' : '1px solid #eee',
-          }}>
-            <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{m.content}</div>
-            {m.sources && m.sources.length > 0 && (
-              <div style={{ marginTop: '8px', fontSize: '12px', opacity: 0.7, borderTop: '1px solid rgba(0,0,0,0.08)', paddingTop: '8px' }}>
-                Sources: {m.sources.map(s => s.hero || s.topic).filter(Boolean).join(', ')}
-              </div>
-            )}
+    <div>
+      <div style={{ border: '1px solid #e5e5e5', borderRadius: '12px', padding: '16px', minHeight: '400px', maxHeight: '500px', overflowY: 'auto', background: '#fafafa' }}>
+        {messages.map((m, i) => (
+          <div key={i} style={{ margin: '14px 0', textAlign: m.role === 'user' ? 'right' : 'left' }}>
+            <div style={{
+              display: 'inline-block',
+              padding: '12px 16px',
+              borderRadius: '16px',
+              background: m.role === 'user' ? '#0070f3' : '#fff',
+              color: m.role === 'user' ? '#fff' : '#111',
+              maxWidth: '85%',
+              textAlign: 'left',
+              wordBreak: 'break-word',
+              boxShadow: m.role === 'user' ? 'none' : '0 1px 3px rgba(0,0,0,0.08)',
+              border: m.role === 'user' ? 'none' : '1px solid #eee',
+            }}>
+              <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{m.content}</div>
+              {m.sources && m.sources.length > 0 && (
+                <div style={{ marginTop: '8px', fontSize: '12px', opacity: 0.7, borderTop: '1px solid rgba(0,0,0,0.08)', paddingTop: '8px' }}>
+                  Sources: {m.sources.map(s => s.hero || s.topic).filter(Boolean).join(', ')}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
-      {loading && (
-        <div style={{ textAlign: 'left', margin: '14px 0' }}>
-          <span style={{ display: 'inline-block', padding: '12px 16px', borderRadius: '16px', background: '#fff', color: '#666', border: '1px solid #eee' }}>
-            Coachlock is thinking...
-          </span>
-        </div>
-      )}
+        ))}
+        {loading && (
+          <div style={{ textAlign: 'left', margin: '14px 0' }}>
+            <span style={{ display: 'inline-block', padding: '12px 16px', borderRadius: '16px', background: '#fff', color: '#666', border: '1px solid #eee' }}>
+              Coachlock is thinking...
+            </span>
+          </div>
+        )}
+      </div>
+
+      <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
+        <input
+          type="text"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="e.g., How do I counter Haze's ult? What should Abrams build first?"
+          style={{ flex: 1, padding: '14px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '16px', boxSizing: 'border-box' }}
+        />
+        <button
+          type="submit"
+          disabled={loading}
+          style={{
+            padding: '14px 24px',
+            background: '#0070f3',
+            color: '#fff',
+            border: 'none',
+            borderRadius: '8px',
+            cursor: loading ? 'not-allowed' : 'pointer',
+            fontSize: '16px',
+            fontWeight: 600,
+            opacity: loading ? 0.6 : 1,
+            transition: 'opacity 0.15s ease',
+          }}
+        >
+          {loading ? 'Asking...' : 'Ask'}
+        </button>
+      </form>
     </div>
   );
 }
