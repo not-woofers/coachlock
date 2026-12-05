@@ -9,7 +9,7 @@ export default function Home() {
 
   // Chat state
   const [query, setQuery] = useState('');
-  const [messages, setMessages] = useState<Array<{ role: string, content: string; sources?: Array<{ hero?: string, topic?: string }> }>>([
+  const [messages, setMessages] = useState<Array<{ role: string, content: string; sources?: Array<{ hero?: string, topic?: string }>; isError?: boolean }>>([
     { role: 'assistant', content: 'Hello! I am Coachlock, your Deadlock AI assistant. Ask me anything about hero builds, counters, abilities, or strategy!' }
   ]);
   const [loading, setLoading] = useState(false);
@@ -48,16 +48,19 @@ export default function Home() {
           sources: data.sources,
         }]);
       } else {
+        const errorType = data.error ? ` [${data.error}]` : '';
         setMessages(prev => [...prev, {
           role: 'assistant',
-          content: 'Sorry, I encountered an error answering your question. Please check your API keys or try again.'
+          content: `⚠️ API error (HTTP ${res.status})${errorType}:\n${data.content || 'No details returned'}`,
+          isError: true,
         }]);
       }
     } catch (err) {
       console.error(err);
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: 'Failed to connect to the AI service.'
+        content: `⚠️ Network error — could not reach /api/chat:\n${err instanceof Error ? err.message : String(err)}`,
+        isError: true,
       }]);
     } finally {
       setLoading(false);
@@ -179,8 +182,8 @@ function ChatInterface({
 }: {
   query: string;
   setQuery: (v: string) => void;
-  messages: Array<{ role: string, content: string; sources?: Array<{ hero?: string, topic?: string }> }>;
-  setMessages: React.Dispatch<React.SetStateAction<Array<{ role: string, content: string; sources?: Array<{ hero?: string, topic?: string }> }>>>;
+  messages: Array<{ role: string, content: string; sources?: Array<{ hero?: string, topic?: string }>; isError?: boolean }>;
+  setMessages: React.Dispatch<React.SetStateAction<Array<{ role: string, content: string; sources?: Array<{ hero?: string, topic?: string }>; isError?: boolean }>>>;
   loading: boolean;
   handleSubmit: (e: React.FormEvent) => void;
 }) {
@@ -193,15 +196,15 @@ function ChatInterface({
               display: 'inline-block',
               padding: '12px 16px',
               borderRadius: '16px',
-              background: m.role === 'user' ? '#0070f3' : '#fff',
-              color: m.role === 'user' ? '#fff' : '#111',
+              background: m.role === 'user' ? '#0070f3' : m.isError ? '#fdecea' : '#fff',
+              color: m.role === 'user' ? '#fff' : m.isError ? '#8b1a12' : '#111',
               maxWidth: '85%',
               textAlign: 'left',
               wordBreak: 'break-word',
               boxShadow: m.role === 'user' ? 'none' : '0 1px 3px rgba(0,0,0,0.08)',
-              border: m.role === 'user' ? 'none' : '1px solid #eee',
+              border: m.role === 'user' ? 'none' : m.isError ? '1px solid #f5c6c0' : '1px solid #eee',
             }}>
-              <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{m.content}</div>
+              <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5, fontFamily: m.isError ? 'monospace' : undefined, fontSize: m.isError ? '13px' : undefined }}>{m.content}</div>
               {m.sources && m.sources.length > 0 && (
                 <div style={{ marginTop: '8px', fontSize: '12px', opacity: 0.7, borderTop: '1px solid rgba(0,0,0,0.08)', paddingTop: '8px' }}>
                   Sources: {m.sources.map(s => s.hero || s.topic).filter(Boolean).join(', ')}
