@@ -24,6 +24,11 @@ jobs:
     - name: Generate hero guides
       run: python3 scripts/generate_guides.py
     - name: Update RAG index
+      env:
+        UPSTASH_VECTOR_REST_URL: ${{ secrets.UPSTASH_VECTOR_REST_URL }}
+        UPSTASH_VECTOR_REST_TOKEN: ${{ secrets.UPSTASH_VECTOR_REST_TOKEN }}
+        OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       run: |
         npm install
         npm run ingest

@@ -2,9 +2,18 @@ import { Index } from '@upstash/vector';
 import { readFileSync, readdirSync } from 'fs';
 import { join, extname, basename } from 'path';
 
+const UPSTASH_URL = process.env.UPSTASH_VECTOR_REST_URL;
+const UPSTASH_TOKEN = process.env.UPSTASH_VECTOR_REST_TOKEN;
+
+if (!UPSTASH_URL || !UPSTASH_TOKEN) {
+  console.warn('UPSTASH_VECTOR_REST_URL/TOKEN not set — skipping RAG ingestion.');
+  console.warn('Add them as GitHub secrets (or run locally with them exported) to populate the vector index.');
+  process.exit(0);
+}
+
 const index = new Index({
-  url: process.env.UPSTASH_VECTOR_REST_URL!,
-  token: process.env.UPSTASH_VECTOR_REST_TOKEN!,
+  url: UPSTASH_URL,
+  token: UPSTASH_TOKEN,
 });
 
 interface Chunk {
