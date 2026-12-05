@@ -1,75 +1,90 @@
 # Infernus — Deadlock Hero Guide
 
 ## Overview
-Infernus is a zone-control mage/bruiser who burns enemies over time and controls space with fire zones. He excels in teamfights and objective control.
+Infernus is a Mystic with a focus on hero_inferno_role. Base health: 785.0, Move speed: 6.7 m/s.
 
 ## Abilities
 
-### 1. Flame Wave (Q)
-- **Cooldown:** 7s → 5s
-- **Damage:** 60/90/120/150 (+50% spirit power) per tick
-- **Effect:** Sends a wave of fire in a line, dealing damage over 2s to enemies in path.
-- **Notes:** Low cooldown, good wave clear. Can hit multiple enemies.
+### 1. Napalm (ability_incendiary_projectile)
+- **Cooldown:** 25.0s
+- **Cast Range:** 20m
+- **Upgrades:**
+  - Level 1: AbilityCharges: 1
+  - Level 2: LifestealPercentHero: 20
+  - Level 3: IncomingDamagePercentFromCaster: 17, HealAmpReceivePenaltyPercent: -33, HealAmpRegenPenaltyPercent: -33
 
-### 2. Molten Skin (E)
-- **Cooldown:** 14s → 10s
-- **Duration:** 5s
-- **Effect:** Infernus gains 40/60/80/100 armor and spirit resist. Enemies damaging him take 30/45/60/75 fire damage per hit.
-- **Notes:** Core survivability tool. Turn on before engaging.
+### 2. Flame Dash (ability_flame_dash)
+- **Cooldown:** 38.0s
+- **DPS:** 30 (0.7 spirit)
+- **Duration:** {'Value': 3.0, 'Scale': {'Value': 1, 'Type': 'duration'}}s
+- **Upgrades:**
+  - Level 1: AbilityCooldown: -12.0
+  - Level 2: DPS: 20.0, GroundFlameDuration: 1
+  - Level 3: AbilityCharges: 2
 
-### 3. Fire Trail (Shift)
-- **Cooldown:** 10s
-- **Duration:** 6s
-- **Effect:** Leaves a trail of fire behind Infernus for 6s. Enemies in trail take 30/45/60/75 damage per second and are slowed 25%.
-- **Notes:** Zone control in fights. Use to cut off escapes or protect flanks.
+### 3. Afterburn (ability_afterburn)
+- **DPS:** 14.0 (0.66 spirit)
+- **Upgrades:**
+  - Level 1: DPS: 16
+  - Level 2: OutgoingTechDamagePercent: -35
+  - Level 3: BurnDuration: 3
 
-### 4. Inferno (Ult / F)
-- **Cooldown:** 90s
-- **Radius:** 8m
-- **Duration:** 5s
-- **Effect:** Creates a massive fire zone. Enemies inside take 80/120/160/200 damage per second and have healing reduced by 50%.
-- **Notes:** Ultimate zone control. Combine with Fire Trail for massive area denial.
+### 4. Concussive Combustion (ability_fire_bomb)
+- **Cooldown:** 190.0s
+- **Upgrades:**
+  - Level 1: Damage: 100
+  - Level 2: AbilityCooldown: -65.0, LifeStealPercentOnHit: 100
+  - Level 3: StunDuration: 0.9, Radius: 10, Damage: {'Value': 0, 'Scale': {'Value': 0.4, 'Type': 'spirit'}}
 
-## Build Path
+## Weapon
+- **Name:** citadel_weapon_inferno_set
+- **Damage:** 5.72
+- **Fire Rate:** 9.5238 rounds/sec
+- **Clip Size:** 27
+- **Reload Time:** 2.25s
+- **DPS:** 54.476
+- **Sustained DPS:** 30.372
+- **Range:** 18.0m - 55.0m
 
-### Early Game (0-10 min)
-1. **Basic Magazine** → **Extended Magazine**
-2. **Healing Rite** (sustain)
-3. **Boots** → **Sprint Boots**
+## Base Stats
+- **Max Health:** 785.0
+- **Health Regen:** 2.0/s
+- **Move Speed:** 6.7 m/s
+- **Sprint Speed:** 1.6 m/s
+- **Stamina:** 3
+- **Light Melee Damage:** 50
+- **Heavy Melee Damage:** 116
+- **Bullet Resist:** ?%
+- **Spirit Resist:** ?%
 
-### Mid Game (10-25 min)
-4. **Mystic Burst** (spirit power)
-5. **Leech** (sustain on burn)
-6. **Superior Stamina** or **Spirit Armor**
+## Level Scaling (per level)
+- **BulletDamage:** +0.092
+- **MaxHealth:** +41.0
+- **PowerIncreases:** +1
+- **TechPower:** +1.1
+- **LightMeleeDamage:** +1.58
+- **HeavyMeleeDamage:** +3.6656
+- **DPS:** +0.87619
+- **SustainedDPS:** +0.4885
 
-### Late Game (25+ min)
-7. **Glass Cannon** or **Boundless Spirit**
-8. **Unstoppable** (vs CC)
-9. **Ultimate Upgrade** (Inferno: radius +2m, duration +2s, healing reduction 75%)
+## Recommended Items
+### Early Game (Tier 1)
+- **Weapon:** Basic Magazine / Extended Magazine
+- **Armor:** Healing Rite / Extra Health
+- **Spirit:** Mystic Burst / Mystic Reach
 
-## Combos
+### Mid Game (Tier 2-3)
+- **Weapon:** Active Reload / Kinetic Dash / Leech
+- **Armor:** Bullet Armor / Spirit Armor / Superior Stamina
+- **Spirit:** Improved Spirit / Boundless Spirit
 
-**Engage:** Molten Skin → Fire Trail → Flame Wave → Auto attacks in fire
+### Late Game (Tier 4)
+- **Weapon:** Crippling Headshot / Decimator / Unstoppable
+- **Armor:** Colossus / Divine Barrier / Metal Skin
+- **Spirit:** Arcane Surge / Mystic Slow / Ultimate Upgrade
 
-**Zone Control:** Fire Trail across choke → Inferno on objective → Enemies burn or concede
+## Playstyle Tips
+Infernus has many ways to deal damage over time, burning foes before swooping in for the kill. Due to Infernus' blazing speed, his enemies won't be able to escape the flames.
 
-**Teamfight:** Molten Skin → Walk into enemy backline → Fire Trail → Inferno
-
-## Counters
-
-**Strong Against:**
-- Melee bruisers (Abrams, Kelvin, Dynamo)
-- Healers (Pocket, McGinnis — healing reduction)
-- Stacked teams (AOE damage)
-
-**Weak Against:**
-- Long-range poke (Grey Talon, Vindicta)
-- High mobility (Haze, Wraith, Vindicta)
-- Burst burst (can die before Molten Skin value)
-
-## Tips
-- Flame Wave clears waves fast — free farm
-- Molten Skin makes you deceptively tanky
-- Fire Trail is free zone control — use liberally
-- Inferno wins objectives — force fights in it
-- Spirit power scales all abilities hard
+## Lore
+Like most teenagers; Infernus was wild, rebellious, and impetuous.  Unlike most teenagers, Infernus was a creature from another plane and had a supernatural mastery over fire.  Needless to say:  his youth was filled with no small amount of arson, murder, and evidence disposal.  But that was then.  Now an adult, Infernus has mellowed out considerably.  He's happy working at a bar with good live music, and talking to interesting people.  That being said when someone at the bar gets belligerent or violent, he's not afraid to dust off the skills he once honed.

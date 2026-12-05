@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "ingest": "tsx scripts/ingest.ts"
+    "ingest": "tsx scripts/ingest.ts",
+    "ingest:matches": "tsx scripts/ingest_matches.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

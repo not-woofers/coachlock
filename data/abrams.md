@@ -1,75 +1,89 @@
 # Abrams — Deadlock Hero Guide
 
 ## Overview
-Abrams is a durable frontline tank who excels at initiating fights, soaking damage, and locking down enemies with crowd control. He's the premier engage tank.
+Abrams is a Brawler with a focus on hero_atlas_role. Base health: 760.0, Move speed: 6.4 m/s.
 
 ## Abilities
 
-### 1. Shoulder Charge (Q)
-- **Cooldown:** 10s → 7s
-- **Damage:** 70/110/150/190 (+60% weapon damage)
-- **Effect:** Charges forward, knocking back and stunning enemies hit for 1s. Stops on first hero hit.
-- **Notes:** Primary engage tool. Can charge through minions to reach backline.
+### 1. Siphon Life (citadel_ability_bull_heal)
+- **Cooldown:** 42.0s
+- **DPS:** 22 (0.6 spirit)
+- **Duration:** {'Value': 4, 'Scale': {'Value': 1, 'Type': 'duration'}}s
+- **Upgrades:**
+  - Level 1: AbilityCooldown: -20.0
+  - Level 2: AbilityDuration: 2
+  - Level 3: DPS: {'Value': 22, 'Scale': {'Value': 0.12, 'Type': 'spirit'}}, Radius: 2
 
-### 2. Siphon Life (E)
-- **Cooldown:** 12s → 8s
-- **Damage/Heal:** 80/120/160/200 (+50% weapon damage)
-- **Effect:** Drains health from target enemy in a 10m tether for 3s. Abrams heals for 100% of damage dealt.
-- **Notes:** Incredible sustain in fights. Tether breaks if enemy leaves range.
+### 2. Shoulder Charge (citadel_ability_bull_charge)
+- **Cooldown:** 33.0s
+- **Duration:** {'Value': 1.4, 'Scale': {'Value': 1, 'Type': 'duration'}}s
+- **Upgrades:**
+  - Level 1: SlowPercent: 32, SlowDuration: 3
+  - Level 2: StunDuration: 0.8
+  - Level 3: AbilityCooldown: -18, WeaponDamageBonus: 1.5, WeaponPowerIncreaseDuration: 6
 
-### 3. Shoulder Block (Shift)
-- **Cooldown:** 14s → 10s
-- **Duration:** 3s
-- **Effect:** Gains 60/80/100/120 damage reduction and 30% slow immunity. Next basic attack stuns for 1s.
-- **Notes:** Damage reduction applies to all sources. Stun on hit is powerful peel.
+### 3. Infernal Resilience (citadel_ability_passive_beefy)
+- **Upgrades:**
+  - Level 1: BonusMaxHealth: 200
+  - Level 2: MeleeLifesteal: 18
+  - Level 3: RegenIncomingDamagePercent: 9, StatusResistancePercent: 20
 
-### 4. Seismic Impact (Ult / F)
-- **Cooldown:** 100s
-- **Radius:** 7m
-- **Effect:** Leaps and slams down, stunning all enemies in radius for 2s and dealing 200/300/400 (+80% weapon damage).
-- **Notes:** Massive teamfight engage. Unstoppable during leap.
+### 4. Seismic Impact (citadel_ability_bull_leap)
+- **Cooldown:** 215.0s
+- **Upgrades:**
+  - Level 1: AbilityCooldown: -30.0
+  - Level 2: StunDuration: 0.8
+  - Level 3: ImmunityDuration: 5, ImpactRadius: 6
 
-## Build Path
+## Weapon
+- **Name:** citadel_weapon_atlas_set
+- **Damage:** 3.78
+- **Fire Rate:** 1.5873 rounds/sec
+- **Clip Size:** 9
+- **Reload Time:** 0.3525s
+- **DPS:** 54.0
+- **Sustained DPS:** 32.069
+- **Range:** 17.0m - 40.0m
 
-### Early Game (0-10 min)
-1. **Basic Magazine** → **Extended Magazine**
-2. **Healing Rite** (sustain)
-3. **Boots** → **Sprint Boots**
+## Base Stats
+- **Max Health:** 760.0
+- **Health Regen:** 1.5/s
+- **Move Speed:** 6.4 m/s
+- **Sprint Speed:** 1.6 m/s
+- **Stamina:** 3
+- **Light Melee Damage:** 50
+- **Heavy Melee Damage:** 116
+- **Bullet Resist:** ?%
+- **Spirit Resist:** ?%
 
-### Mid Game (10-25 min)
-4. **Superior Stamina** (health + regen)
-5. **Leech** (more sustain on Siphon Life)
-6. **Bullet Armor** or **Spirit Armor** (matchup dependent)
+## Level Scaling (per level)
+- **BulletDamage:** +0.105
+- **MaxHealth:** +51.0
+- **PowerIncreases:** +1
+- **TechPower:** +1.1
+- **LightMeleeDamage:** +1.738
+- **HeavyMeleeDamage:** +4.0322
+- **DPS:** +1.5
+- **SustainedDPS:** +0.89081
 
-### Late Game (25+ min)
-7. **Colossus** (max health + resistances)
-8. **Unstoppable** (CC immunity for engage)
-9. **Ultimate Upgrade** (Seismic Impact: radius +2m, stun +0.5s, cooldown -20s)
+## Recommended Items
+### Early Game (Tier 1)
+- **Weapon:** Basic Magazine / Extended Magazine
+- **Armor:** Healing Rite / Extra Health
+- **Spirit:** Mystic Burst / Mystic Reach
 
-## Combos
+### Mid Game (Tier 2-3)
+- **Weapon:** Active Reload / Kinetic Dash / Leech
+- **Armor:** Bullet Armor / Spirit Armor / Superior Stamina
+- **Spirit:** Improved Spirit / Boundless Spirit
 
-**Standard Engage:** Shoulder Charge (stun) → Siphon Life → Shoulder Block (stun on hit) → Auto attacks
+### Late Game (Tier 4)
+- **Weapon:** Crippling Headshot / Decimator / Unstoppable
+- **Armor:** Colossus / Divine Barrier / Metal Skin
+- **Spirit:** Arcane Surge / Mystic Slow / Ultimate Upgrade
 
-**Peel:** Shoulder Block → Auto attack stun → Siphon Life on diver
+## Playstyle Tips
+Abrams has the bulk and sustain to lead from the front, often running into the middle of his foes and watching them scatter. If his enemies waste their fire on him, his backline teammates can lay out damage with impunity.
 
-**Teamfight:** Seismic Impact (multi-stun) → Shoulder Charge remaining → Siphon Life priority target
-
-## Counters
-
-**Strong Against:**
-- Melee carries (must close distance)
-- Channeling abilities (stun interrupts)
-- Squishy backlines (reaches them)
-
-**Weak Against:**
-- Kiting/ranged (Grey Talon, Vindicta, Haze)
-- % health damage (Vindicta execute, Infernus)
-- Heavy CC (Warden, McGinnis)
-- Anti-heal (Pocket, Infernus ult)
-
-## Tips
-- Shoulder Charge through waves to surprise enemies
-- Siphon Life is your sustain — always have it for fights
-- Shoulder Block before engaging reduces burst
-- Seismic Impact wins teamfights — hit 3+
-- Play front of your team, not flank
+## Lore
+Hard hitting, hard headed, and hard drinking; Detective Abrams has been a fixture on the New York investigating scene for years.  From stolen art, to missing persons, to ritual murders; Abrams didn't just take any case that came across his desk... he solved them.<br><br>But his days of following cheating spouses came to an end the day he opened his office door and found The Tome sitting on his desk.<br><br>No instruction was left for him save for a brief note scrawled in onyx blood that read "Don't let them have it".  Abrams hasn't figured where the thing came from; but seeing as his home has been broken into, his office tossed on 3 different occasions, and his car firebombed he has a vested interest in figuring out what the hell is going on.

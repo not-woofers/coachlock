@@ -1,0 +1,134 @@
+{
+  "match_id": "match_123456",
+  "radiant_team": "Team Alpha",
+  "dire_team": "Team Omega",
+  "radiant_win": true,
+  "duration": 1847,
+  "radiant_heroes": [
+    {"hero_name": "Abrams"},
+    {"hero_name": "Haze"},
+    {"hero_name": "Vindicta"},
+    {"hero_name": "Seven"},
+    {"hero_name": "McGinnis"}
+  ],
+  "dire_heroes": [
+    {"hero_name": "Infernus"},
+    {"hero_name": "Grey Talon"},
+    {"hero_name": "Warden"},
+    {"hero_name": "Pocket"},
+    {"hero_name": "Yamato"}
+  ],
+  "events": [
+    {
+      "type": "teamfight",
+      "time": 420,
+      "location": "Mid lane",
+      "heroes": ["Abrams", "Haze", "Infernus", "Grey Talon"],
+      "winner": "radiant",
+      "winner_team": "radiant",
+      "kills": 3,
+      "deaths": 1,
+      "description": "Abrams initiates with Seismic Impact hitting 3, Haze follows up with Sleep, team wipes enemy backline"
+    },
+    {
+      "type": "kill",
+      "time": 580,
+      "attacker_hero": "Vindicta",
+      "victim_hero": "Warden",
+      "attacker_team": "radiant",
+      "ability": "Snipe",
+      "description": "Vindicta snipes Warden from fog of war during ward placement"
+    },
+    {
+      "type": "tower_kill",
+      "time": 650,
+      "building": "T1 Mid Tower",
+      "team": "radiant",
+      "location": "Mid lane",
+      "heroes": ["Abrams", "Haze", "Seven"],
+      "description": "Radiant takes mid T1 after winning teamfight"
+    },
+    {
+      "type": "roshan_kill",
+      "time": 900,
+      "team": "radiant",
+      "heroes": ["Abrams", "Vindicta", "McGinnis"],
+      "aegis_carrier": "Vindicta",
+      "description": "Radiant secures Roshan, Vindicta gets Aegis"
+    },
+    {
+      "type": "teamfight",
+      "time": 1200,
+      "location": "Dire highground",
+      "heroes": ["Abrams", "Haze", "Vindicta", "Seven", "McGinnis", "Infernus", "Grey Talon", "Warden", "Pocket", "Yamato"],
+      "winner": "radiant",
+      "winner_team": "radiant",
+      "kills": 4,
+      "deaths": 2,
+      "description": "Decisive highground push. Abrams ults 4, Haze sleeps Pocket, Vindicta cleans up. Radiant wins game"
+    },
+    {
+      "type": "item_purchase",
+      "time": 300,
+      "hero_name": "Abrams",
+      "item_name": "Superior Stamina",
+      "cost": 3000,
+      "team": "radiant"
+    },
+    {
+      "type": "item_purchase",
+      "time": 600,
+      "hero_name": "Vindicta",
+      "item_name": "Crippling Headshot",
+      "cost": 6000,
+      "team": "radiant"
+    },
+    {
+      "type": "item_purchase",
+      "time": 800,
+      "hero_name": "Infernus",
+      "item_name": "Mystic Slow",
+      "cost": 6000,
+      "team": "dire"
+    }
+  ],
+  "players": [
+    {
+      "hero_name": "Abrams",
+      "team": "radiant",
+      "items": ["Boots", "Sprint Boots", "Superior Stamina", "Leech", "Colossus", "Unstoppable"],
+      "item_timings": [
+        {"item": "Boots", "time": 120},
+        {"item": "Sprint Boots", "time": 300},
+        {"item": "Superior Stamina", "time": 600},
+        {"item": "Leech", "time": 900},
+        {"item": "Colossus", "time": 1300},
+        {"item": "Unstoppable", "time": 1600}
+      ]
+    },
+    {
+      "hero_name": "Vindicta",
+      "team": "radiant",
+      "items": ["Extended Magazine", "Mystic Burst", "Crippling Headshot", "Decimator", "Ultimate Upgrade"],
+      "item_timings": [
+        {"item": "Extended Magazine", "time": 180},
+        {"item": "Mystic Burst", "time": 400},
+        {"item": "Crippling Headshot", "time": 800},
+        {"item": "Decimator", "time": 1200},
+        {"item": "Ultimate Upgrade", "time": 1500}
+      ]
+    },
+    {
+      "hero_name": "Infernus",
+      "team": "dire",
+      "items": ["Basic Magazine", "Mystic Reach", "Mystic Slow", "Arcane Surge", "Ultimate Upgrade"],
+      "item_timings": [
+        {"item": "Basic Magazine", "time": 150},
+        {"item": "Mystic Reach", "time": 350},
+        {"item": "Mystic Slow", "time": 800},
+        {"item": "Arcane Surge", "time": 1200},
+        {"item": "Ultimate Upgrade", "time": 1500}
+      ]
+    }
+  ]
+}
