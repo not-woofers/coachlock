@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
         const index = new Index({ url: upstashUrl, token: upstashToken });
 
         const genAI = new GoogleGenerativeAI(geminiKey);
-        const embedModel = genAI.getGenerativeModel({ model: 'text-embedding-004' });
+        const embedModel = genAI.getGenerativeModel({ model: 'text-embedding-001' });
         const embedResult = await embedModel.embedContent(lastMessage);
         const vector = embedResult.embedding.values;
 
@@ -69,7 +69,8 @@ Be concise and practical.`;
       : lastMessage;
 
     // Try current model names in order (Gemini models change over time)
-    const modelNames = ['gemini-2.0-flash-exp', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-1.0-pro'];
+    // Using established models that have proven stable v1 API endpoints
+    const modelNames = ['gemini-1.5-pro', 'gemini-1.5-flash', 'gemini-1.0-pro'];
     let response = '';
     let errors: string[] = [];
 
