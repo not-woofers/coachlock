@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
+
+// Using v1 API for compatibility - Gemini 1.5 models require v1
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1';
 
 const MATCH_ANALYSIS_PROMPT = `You are Coachlock, an expert Deadlock coach specializing in match analysis.
 Analyze the provided match context and answer the user's question.
@@ -48,30 +50,44 @@ export async function POST(req: NextRequest) {
         const { Index } = await import('@upstash/vector');
         const index = new Index({ url: upstashUrl, token: upstashToken });
 
-        const genAI = new GoogleGenerativeAI(geminiKey);
-        const embedModel = genAI.getGenerativeModel({ model: 'text-embedding-001' });
-        const embedResult = await embedModel.embedContent(userQuestion);
-        const vector = embedResult.embedding.values;
+        // Embed query for retrieval
+        const embedRes = await fetch(
+          `${GEMINI_BASE}/models/text-embedding-001:embedContent?key=${geminiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              content: { parts: [{ text: userQuestion }] },
+              outputDimensionality: 1536,
+            }),
+          }
+        );
 
-        // Search for match-specific chunks, filter by matchId if provided
-        const searchResults = await index.query({
-          vector,
-          topK: 10,
-          includeMetadata: true,
-          filter: matchId ? `match_id = '${matchId}'` : undefined,
-        });
+        if (embedRes.ok) {
+          const embedData = await embedRes.json();
+          const vector = embedData.embedding?.values;
+          if (vector) {
+            // Search for match-specific chunks, filter by matchId if provided
+            const searchResults = await index.query({
+              vector,
+              topK: 10,
+              includeMetadata: true,
+              filter: matchId ? `match_id = '${matchId}'` : undefined,
+            });
 
-        context = searchResults
-          .map(r => `[${r.metadata?.timestamp || '?'}] ${r.metadata?.text as string}`)
-          .filter(Boolean)
-          .join('\n\n---\n\n');
+            context = searchResults
+              .map(r => `[${r.metadata?.timestamp || '?'}] ${r.metadata?.text as string}`)
+              .filter(Boolean)
+              .join('\n\n---\n\n');
 
-        sources = searchResults.map(r => ({
-          match_id: r.metadata?.match_id as string | undefined,
-          phase: r.metadata?.phase as string | undefined,
-          timestamp: r.metadata?.timestamp as string | undefined,
-          heroes_involved: r.metadata?.heroes_involved as string[] | undefined,
-        }));
+            sources = searchResults.map(r => ({
+              match_id: r.metadata?.match_id as string | undefined,
+              phase: r.metadata?.phase as string | undefined,
+              timestamp: r.metadata?.timestamp as string | undefined,
+              heroes_involved: r.metadata?.heroes_involved as string[] | undefined,
+            }));
+          }
+        }
       } catch (ragError) {
         console.error('RAG error (continuing without match context):', ragError);
       }
@@ -82,20 +98,35 @@ export async function POST(req: NextRequest) {
       context = 'No match data found in vector index. Please ensure matches have been ingested (run npm run ingest:matches) and the match ID is correct.';
     }
 
-    const genAI = new GoogleGenerativeAI(geminiKey);
-    const modelNames = ['gemini-1.5-pro', 'gemini-1.5-flash', 'gemini-1.0-pro'];
+    // Generate response using direct fetch with v1 API
+    const systemPrompt = MATCH_ANALYSIS_PROMPT.replace('{context}', context).replace('{question}', userQuestion);
+
+    const modelNames = ['gemini-1.5-flash', 'gemini-pro'];
     let response = '';
     let errors: string[] = [];
 
     for (const modelName of modelNames) {
       try {
-        const model = genAI.getGenerativeModel({ model: modelName });
-        const result = await model.generateContent([
-          { text: MATCH_ANALYSIS_PROMPT.replace('{context}', context).replace('{question}', userQuestion) },
-        ]);
-        response = result.response.text();
-        console.log(`Gemini match analysis using model: ${modelName}`);
-        break;
+        const res = await fetch(`${GEMINI_BASE}/models/${modelName}:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+          }),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) {
+            response = text;
+            console.log(`Gemini match analysis using model: ${modelName}`);
+            break;
+          }
+        }
+
+        const body = await res.text();
+        errors.push(`${modelName}: ${res.status} ${body.slice(0, 200)}`);
       } catch (modelError) {
         errors.push(`${modelName}: ${(modelError as Error).message}`);
       }
