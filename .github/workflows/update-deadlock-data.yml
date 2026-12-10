@@ -27,23 +27,11 @@ jobs:
       env:
         UPSTASH_VECTOR_REST_URL: ${{ secrets.UPSTASH_VECTOR_REST_URL }}
         UPSTASH_VECTOR_REST_TOKEN: ${{ secrets.UPSTASH_VECTOR_REST_TOKEN }}
-        OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       run: |
         npm install
         npm run ingest
-    - name: Ingest match data (if matches/ directory exists)
-      env:
-        UPSTASH_VECTOR_REST_URL: ${{ secrets.UPSTASH_VECTOR_REST_URL }}
-        UPSTASH_VECTOR_REST_TOKEN: ${{ secrets.UPSTASH_VECTOR_REST_TOKEN }}
-        OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      run: |
-        if [ -d "matches" ] && [ "$(ls -A matches/*.json 2>/dev/null)" ]; then
-          npm run ingest:matches
-        else
-          echo "No matches/ directory or no JSON files found, skipping match ingestion"
-        fi
     - name: Build and deploy to Vercel
       run: npm run build
     - name: Commit changes
