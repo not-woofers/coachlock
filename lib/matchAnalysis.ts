@@ -2,7 +2,8 @@
 // Match analysis via deadlock-api.com metadata endpoint + Gemini
 
 const DEADLOCK_API = 'https://api.deadlock-api.com/v1';
-const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+// Using v1 API for compatibility - Gemini 1.5 models require v1
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1';
 
 // Hero ID -> name map (verified from deadlock-wiki hero-data.json and match 147551112)
 export const HERO_NAMES: Record<number, string> = {
@@ -103,7 +104,7 @@ export async function fetchHeroContext(hero: string, geminiKey: string): Promise
 
   try {
     const embedRes = await fetch(
-      `${GEMINI_BASE}/models/gemini-embedding-001:embedContent?key=${geminiKey}`,
+      `${GEMINI_BASE}/models/text-embedding-001:embedContent?key=${geminiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -116,6 +117,7 @@ export async function fetchHeroContext(hero: string, geminiKey: string): Promise
     if (!embedRes.ok) return '';
     const embedData = await embedRes.json();
     const vector = embedData.embedding?.values;
+    if (!vector) return '';
 
     const { Index } = await import('@upstash/vector');
     const index = new Index({ url: upstashUrl, token: upstashToken });
@@ -143,6 +145,11 @@ export async function analyzeMatch(
   const durationMin = Math.round(match.duration_s / 60);
   const team0 = match.players.filter((p) => p.team === 0);
   const team1 = match.players.filter((p) => p.team === 1);
+
+  // Deadlock team names
+  const TEAM_NAMES = { 0: 'Archmother', 1: 'Hidden King' };
+  const winningTeamName = TEAM_NAMES[match.winning_team as 0 | 1] || `Team ${match.winning_team}`;
+
   const fmt = (ps: PlayerSummary[]) =>
     ps
       .map(
@@ -168,9 +175,7 @@ export async function analyzeMatch(
   }
 
   let heroContext = '';
-  if (geminiKeyFinal) {
-    heroContext = await fetchHeroContext(focus.hero, geminiKeyFinal);
-  }
+  heroContext = await fetchHeroContext(focus.hero, geminiKeyFinal);
 
   const systemPrompt = `You are Coachlock, a Deadlock match analyst.
 You are given real match data. Analyze the focused player's performance.
@@ -179,14 +184,15 @@ Rules:
 - Compare the focused player against other players in the same match
 - Use the hero guide context when giving hero-specific advice
 - Be specific: "Your net worth of 58k was 2nd on team" not "you farmed well"
-- Format with short paragraphs and bullet lists. No markdown asterisks.`;
+- Format with short paragraphs and bullet lists. No markdown asterisks.
+- Use Deadlock team names: Archmother (Team 0) and Hidden King (Team 1).`;
 
-  const userPrompt = `Match ${match.match_id} — ${durationMin} min, Team ${match.winning_team} won.
+  const userPrompt = `Match ${match.match_id} — ${durationMin} min, ${TEAM_NAMES[match.winning_team as 0 | 1] || `Team ${match.winning_team}`} won.
 
-Team 0:
+${TEAM_NAMES[0]}:
 ${fmt(team0)}
 
-Team 1:
+${TEAM_NAMES[1]}:
 ${fmt(team1)}
 
 FOCUS PLAYER: ${focus.hero} (account ${focus.account_id}) — ${focus.kills}/${focus.deaths}/${focus.assists} KDA, ${focus.net_worth.toLocaleString()} net worth, ${focus.last_hits} last hits, ${focus.denies} denies, level ${focus.level}, ${focus.won ? 'WON' : 'LOST'}.
@@ -195,7 +201,8 @@ ${heroContext ? `Hero guide context for ${focus.hero}:\n${heroContext}` : ''}
 
 Analyze the focus player's performance: what went well, what went wrong, and 3 concrete things to improve next match.`;
 
-  const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash'];
+  // Generate using direct fetch with v1 API
+  const modelNames = ['gemini-1.5-flash', 'gemini-pro'];
   let lastError = '';
 
   for (const model of modelNames) {
