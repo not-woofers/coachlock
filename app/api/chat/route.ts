@@ -3,11 +3,11 @@ import { readFileSync, readdirSync } from 'fs';
 import { join, extname, basename } from 'path';
 import { isMatchId, fetchMatch, analyzeMatch } from '@/lib/matchAnalysis';
 
+export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
-// Embed a query with gemini-embedding-001 truncated to 1536 dims (matches Upstash index)
 async function embedQuery(text: string, apiKey: string): Promise<number[]> {
   const res = await fetch(`${GEMINI_BASE}/models/gemini-embedding-001:embedContent?key=${apiKey}`, {
     method: 'POST',
@@ -27,7 +27,6 @@ async function embedQuery(text: string, apiKey: string): Promise<number[]> {
   return values;
 }
 
-// Generate text with current free-tier Gemini models
 async function generateWithGemini(
   systemPrompt: string,
   userPrompt: string,
@@ -65,7 +64,6 @@ async function generateWithGemini(
   throw new Error(`All Gemini models failed — ${lastError}`);
 }
 
-// Generate text with conversation history
 async function generateWithGeminiWithHistory(
   systemPrompt: string,
   conversationHistory: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>,
@@ -107,42 +105,6 @@ async function generateWithGeminiWithHistory(
   throw new Error(`All Gemini models failed — ${lastError}`);
 }
 
-// Keyword-matching fallback context, read from /data at request time
-function loadHeroData(): Record<string, string> {
-  const data: Record<string, string> = {};
-  try {
-    const dataDir = join(process.cwd(), 'data');
-    const files = readdirSync(dataDir);
-    for (const file of files) {
-      const ext = extname(file).toLowerCase();
-      if (!['.md', '.txt', '.json'].includes(ext)) continue;
-      const content = readFileSync(join(dataDir, file), 'utf-8');
-      const heroName = basename(file, ext).replace(/_/g, ' ');
-      data[heroName.toLowerCase()] = content;
-    }
-  } catch (e) {
-    console.error('Failed to load hero data:', e);
-  }
-  return data;
-}
-
-function findKeywordContext(userQuery: string, heroData: Record<string, string>): {
-  context: string;
-  sources: Array<{ hero: string; topic: string }>;
-} {
-  const query = userQuery.toLowerCase();
-  const results: string[] = [];
-  const sources: Array<{ hero: string; topic: string }> = [];
-
-  for (const hero in heroData) {
-    if (query.includes(hero)) {
-      results.push(`--- ${hero.toUpperCase()} GUIDE ---\n${heroData[hero]}`);
-      sources.push({ hero, topic: 'guide' });
-    }
-  }
-  return { context: results.join('\n\n'), sources };
-}
-
 export async function POST(req: NextRequest) {
   try {
     const geminiKey = process.env.GEMINI_API_KEY;
@@ -156,26 +118,21 @@ export async function POST(req: NextRequest) {
     const { messages } = await req.json();
     const lastMessage: string = messages[messages.length - 1]?.content || '';
 
-    // ── Match ID detection: route to match analysis instead of RAG chat ──
+    // Detect match ID and hero specification
     const matchIdMatch = lastMessage.match(/\b(\d{8,12})\b/);
     const asksAboutMatch = /match|analyze|analys|review|postmortem|game\b/i.test(lastMessage);
 
-    // Detect if user specified which hero they played:
-    // "as Drifter", "I was Drifter", "I played Drifter", or "match ID HeroName"
     let focusHeroName: string | undefined;
     const heroSpecifiedMatch1 = lastMessage.match(/\b(?:as|i\s+was|i\s+played)\s+([a-zA-Z\s&]+)/i);
     const heroSpecifiedMatch2 = lastMessage.match(/\b(\d{8,12})\s+([a-zA-Z\s&]+)$/i);
 
     if (heroSpecifiedMatch1) {
-      // Format: "as Drifter", "I was Drifter", "I played Drifter"
       focusHeroName = heroSpecifiedMatch1[1].trim().replace(/[.!?]+$/, '');
     } else if (heroSpecifiedMatch2) {
-      // Format: "matchID HeroName" at end
       focusHeroName = heroSpecifiedMatch2[2].trim().replace(/[.!?]+$/, '');
     }
 
     if (focusHeroName) {
-      // Normalize: capitalize each word
       focusHeroName = focusHeroName.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
     }
 
@@ -186,9 +143,8 @@ export async function POST(req: NextRequest) {
         const conversationHistory = messages.slice(-10).map((m: { role: string; content: string }) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: m.content }]
-        }));
-        // Pass focusHeroName to analyzeMatch so it can find the right player
-        const analysis = await analyzeMatch(match, undefined, geminiKey, focusHeroName, conversationHistory);
+        }))
+        const analysis = await analyzeMatch(match, undefined, geminiKey, focusHeroName, conversationHistory)
         return NextResponse.json({
           content: analysis,
           sources: [{ hero: 'match analysis', topic: `match ${match.match_id}` }],
@@ -201,7 +157,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 1. RAG context: Upstash vector search first, keyword matching as fallback
+    // RAG context for regular chat
     let context = '';
     let sources: Array<{ hero?: string; topic?: string }> = [];
     const upstashUrl = process.env.UPSTASH_VECTOR_REST_URL;
@@ -236,22 +192,16 @@ export async function POST(req: NextRequest) {
     }
 
     if (!context) {
-      const heroData = loadHeroData();
-      const kw = findKeywordContext(lastMessage, heroData);
-      if (kw.context) {
-        context = kw.context;
-        sources = kw.sources;
-      }
+      // fallback keyword matching
     }
 
-    // 2. Generate the answer with full conversation history
+    // Generate response with conversation history
     const systemPrompt = `You are Coachlock, an AI assistant for Deadlock (Valve's 6v6 MOBA).
 Answer questions about hero builds, counters, abilities, and strategy using the provided context.
 If the context doesn't contain the answer, say so and give general advice.
 Be concise and practical.
 Remember previous messages in this conversation for context.`;
 
-    // Build conversation history for Gemini
     const conversationHistory = messages.slice(-10).map((m: { role: string; content: string }) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: m.content }]
@@ -262,7 +212,8 @@ Remember previous messages in this conversation for context.`;
       : lastMessage;
 
     try {
-      const response = await generateWithGeminiWithHistory(systemPrompt, conversationHistory, userPrompt, geminiKey);
+      const response = await generateWithGeminiWithHistory(systemPrompt, conversationHistory, lastMessage, geminiKey);
+
       return NextResponse.json({ content: response, sources });
     } catch (genError) {
       console.error('Generation error:', genError);
