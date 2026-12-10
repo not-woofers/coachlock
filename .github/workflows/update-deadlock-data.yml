@@ -22,7 +22,7 @@ jobs:
         if [ -d "deadlock-data" ]; then rm -rf deadlock-data; fi
         git clone --depth=1 https://github.com/deadlock-wiki/deadlock-data.git
     - name: Generate hero guides
-      run: python3 scripts/generate_guides.py
+      run: python3 scripts/generate_guides.py deadlock-data/data/localizations/english.json data
     - name: Update RAG index
       run: |
         npm install
