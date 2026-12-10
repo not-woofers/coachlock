@@ -6,25 +6,32 @@ import { isMatchId, fetchMatch, analyzeMatch } from '@/lib/matchAnalysis';
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
-const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+// Using v1 API for compatibility - Gemini models available via v1
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1';
 
 async function embedQuery(text: string, apiKey: string): Promise<number[]> {
-  const res = await fetch(`${GEMINI_BASE}/models/gemini-embedding-001:embedContent?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      content: { parts: [{ text }] },
-      outputDimensionality: 1536,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Embedding failed: ${res.status} ${err.slice(0, 200)}`);
+  // Try available embedding models in v1 API
+  const embeddingModels = ['text-embedding-001', 'text-embedding-004'];
+  for (const model of embeddingModels) {
+    try {
+      const res = await fetch(`${GEMINI_BASE}/models/${model}:embedContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: { parts: [{ text }] },
+          outputDimensionality: 1536,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const values = data.embedding?.values;
+        if (values) return values;
+      }
+    } catch (e) {
+      // Continue to next model
+    }
   }
-  const data = await res.json();
-  const values = data.embedding?.values;
-  if (!values || values.length !== 1536) throw new Error('Unexpected embedding dimensions');
-  return values;
+  throw new Error('All embedding models failed - no available models in v1 API');
 }
 
 async function generateWithGemini(
@@ -32,32 +39,35 @@ async function generateWithGemini(
   userPrompt: string,
   apiKey: string
 ): Promise<string> {
-  const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash'];
+  // Using available v1 3.x models as requested
+  const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
   let lastError = '';
 
   for (const model of modelNames) {
-    const res = await fetch(`${GEMINI_BASE}/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      }),
-    });
+    try {
+      const res = await fetch(`${GEMINI_BASE}/models/${model}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        }),
+      });
 
-    if (res.ok) {
-      const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) return text;
-      lastError = `${model}: empty response`;
-      continue;
+      if (res.ok) {
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return text;
+      }
+
+      const body = await res.text();
+      lastError = `${model}: ${res.status} ${body.slice(0, 200)}`;
+    } catch (e) {
+      lastError = `${model}: error ${(e as Error).message}`;
     }
 
-    const body = await res.text();
-    lastError = `${model}: ${res.status} ${body.slice(0, 200)}`;
-
-    if (res.status === 401 || res.status === 403) {
-      throw new Error(`Gemini rejected the API key (${res.status}). Generate a new key at https://aistudio.google.com/apikey.`);
+    if (lastError.includes('401') || lastError.includes('403')) {
+      throw new Error(`Gemini rejected the API key. Generate a new key at https://aistudio.google.com/apikey.`);
     }
   }
 
@@ -70,35 +80,38 @@ async function generateWithGeminiWithHistory(
   userPrompt: string,
   apiKey: string
 ): Promise<string> {
-  const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash'];
+  // Using available v1 3.x models as requested
+  const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
   let lastError = '';
 
   for (const model of modelNames) {
-    const res = await fetch(`${GEMINI_BASE}/models/${model}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [
-          ...conversationHistory,
-          { role: 'user', parts: [{ text: userPrompt }] }
-        ],
-      }),
-    });
+    try {
+      const res = await fetch(`${GEMINI_BASE}/models/${model}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [
+            ...conversationHistory,
+            { role: 'user', parts: [{ text: userPrompt }] }
+          ],
+        }),
+      });
 
-    if (res.ok) {
-      const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) return text;
-      lastError = `${model}: empty response`;
-      continue;
+      if (res.ok) {
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return text;
+      }
+
+      const body = await res.text();
+      lastError = `${model}: ${res.status} ${body.slice(0, 200)}`;
+    } catch (e) {
+      lastError = `${model}: error ${(e as Error).message}`;
     }
 
-    const body = await res.text();
-    lastError = `${model}: ${res.status} ${body.slice(0, 200)}`;
-
-    if (res.status === 401 || res.status === 403) {
-      throw new Error(`Gemini rejected the API key (${res.status}). Generate a new key at https://aistudio.google.com/apikey.`);
+    if (lastError.includes('401') || lastError.includes('403')) {
+      throw new Error(`Gemini rejected the API key. Generate a new key at https://aistudio.google.com/apikey.`);
     }
   }
 
@@ -212,7 +225,7 @@ Remember previous messages in this conversation for context.`;
       : lastMessage;
 
     try {
-      const response = await generateWithGeminiWithHistory(systemPrompt, conversationHistory, lastMessage, geminiKey);
+      const response = await generateWithGeminiWithHistory(systemPrompt, conversationHistory, userPrompt, geminiKey);
 
       return NextResponse.json({ content: response, sources });
     } catch (genError) {

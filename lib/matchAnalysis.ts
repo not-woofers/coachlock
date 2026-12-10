@@ -2,7 +2,7 @@
 // Match analysis via deadlock-api.com metadata endpoint + Gemini
 
 const DEADLOCK_API = 'https://api.deadlock-api.com/v1';
-// Using v1 API for compatibility - Gemini 1.5 models require v1
+// Using v1 API for compatibility - Gemini models available via v1
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1';
 
 // Hero ID -> name map (verified from deadlock-wiki hero-data.json and match 147551112)
@@ -16,15 +16,8 @@ export const HERO_NAMES: Record<number, string> = {
   31: 'Viscous', 32: 'Warden', 33: 'Wraith', 34: 'Yamato', 35: 'Apollo',
   36: 'Celeste', 37: 'Graves', 38: 'Drifter', 39: 'Rem', 40: 'Paige',
   41: 'Deadman Danny', 42: 'Venator', 43: 'Nurse Harrow',
-  // Additional verified from match 147551112 hero_ids:
-  60: 'Sinclair',
-  64: 'Drifter',
-  67: 'Paige',
-  76: 'Graves',
-  80: 'Silver',
-  81: 'Celeste',
-  84: 'Rat King',
-  86: 'Violet',
+  60: 'Sinclair', 64: 'Drifter', 67: 'Paige', 76: 'Graves',
+  80: 'Silver', 81: 'Celeste', 84: 'Rat King', 86: 'Violet',
 };
 
 export function isMatchId(input: string): boolean {
@@ -103,20 +96,29 @@ export async function fetchHeroContext(hero: string, geminiKey: string): Promise
   if (!upstashUrl || !upstashToken) return '';
 
   try {
-    const embedRes = await fetch(
-      `${GEMINI_BASE}/models/text-embedding-001:embedContent?key=${geminiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          content: { parts: [{ text: `${hero} guide abilities build playstyle` }] },
-          outputDimensionality: 1536,
-        }),
+    // Try available embedding models
+    const embeddingModels = ['text-embedding-001', 'text-embedding-004'];
+    let vector: number[] | undefined;
+
+    for (const model of embeddingModels) {
+      const embedRes = await fetch(
+        `${GEMINI_BASE}/models/${model}:embedContent?key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            content: { parts: [{ text: `${hero} guide abilities build playstyle` }] },
+            outputDimensionality: 1536,
+          }),
+        }
+      );
+      if (embedRes.ok) {
+        const embedData = await embedRes.json();
+        vector = embedData.embedding?.values;
+        if (vector) break;
       }
-    );
-    if (!embedRes.ok) return '';
-    const embedData = await embedRes.json();
-    const vector = embedData.embedding?.values;
+    }
+
     if (!vector) return '';
 
     const { Index } = await import('@upstash/vector');
@@ -148,7 +150,6 @@ export async function analyzeMatch(
 
   // Deadlock team names
   const TEAM_NAMES = { 0: 'Archmother', 1: 'Hidden King' };
-  const winningTeamName = TEAM_NAMES[match.winning_team as 0 | 1] || `Team ${match.winning_team}`;
 
   const fmt = (ps: PlayerSummary[]) =>
     ps
@@ -187,53 +188,54 @@ Rules:
 - Format with short paragraphs and bullet lists. No markdown asterisks.
 - Use Deadlock team names: Archmother (Team 0) and Hidden King (Team 1).`;
 
-  const userPrompt = `Match ${match.match_id} — ${durationMin} min, ${TEAM_NAMES[match.winning_team as 0 | 1] || `Team ${match.winning_team}`} won.
+  const userPrompt = `Match ${match.match_id} — ${durationMin} min, ${TEAM_NAMES[match.winning_team as 0 | 1] || `Team ${match.winning_team}`} won.`;
 
-${TEAM_NAMES[0]}:
-${fmt(team0)}
+  let content = `${TEAM_NAMES[0]}:\n${fmt(team0)}\n\n${TEAM_NAMES[1]}:\n${fmt(team1)}\n\n`;
 
-${TEAM_NAMES[1]}:
-${fmt(team1)}
+  content += `FOCUS PLAYER: ${focus.hero} (account ${focus.account_id}) — ${focus.kills}/${focus.deaths}/${focus.assists} KDA, ${focus.net_worth.toLocaleString()} net worth, ${focus.last_hits} last hits, ${focus.denies} denies, level ${focus.level}, ${focus.won ? 'WON' : 'LOST'}.\n\n`;
 
-FOCUS PLAYER: ${focus.hero} (account ${focus.account_id}) — ${focus.kills}/${focus.deaths}/${focus.assists} KDA, ${focus.net_worth.toLocaleString()} net worth, ${focus.last_hits} last hits, ${focus.denies} denies, level ${focus.level}, ${focus.won ? 'WON' : 'LOST'}.
+  if (heroContext) {
+    content += `Hero guide context for ${focus.hero}:\n${heroContext}\n\n`;
+  }
 
-${heroContext ? `Hero guide context for ${focus.hero}:\n${heroContext}` : ''}
-
-Analyze the focus player's performance: what went well, what went wrong, and 3 concrete things to improve next match.`;
+  content += `Analyze the focus player's performance: what went well, what went wrong, and 3 concrete things to improve next match.`;
 
   // Generate using direct fetch with v1 API
-  const modelNames = ['gemini-1.5-flash', 'gemini-pro'];
+  // Using 3.x series models as requested
+  const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
   let lastError = '';
 
   for (const model of modelNames) {
-    const res = await fetch(
-      `${GEMINI_BASE}/models/${model}:generateContent?key=${geminiKeyFinal}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [
-            ...(conversationHistory || []),
-            { role: 'user', parts: [{ text: userPrompt }] }
-          ],
-        }),
-      }
-    );
+    try {
+      const res = await fetch(
+        `${GEMINI_BASE}/models/${model}:generateContent?key=${geminiKeyFinal}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [
+              ...(conversationHistory || []),
+              { role: 'user', parts: [{ text: userPrompt }] }
+            ],
+          }),
+        }
+      );
 
-    if (res.ok) {
-      const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) return text;
-      lastError = `${model}: empty response`;
-      continue;
+      if (res.ok) {
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return text;
+      }
+
+      const body = await res.text();
+      lastError = `${model}: ${res.status} ${body.slice(0, 200)}`;
+    } catch (e) {
+      lastError = `${model}: error ${(e as Error).message}`;
     }
 
-    const body = await res.text();
-    lastError = `${model}: ${res.status} ${body.slice(0, 200)}`;
-
-    if (res.status === 401 || res.status === 403) {
-      throw new Error(`Gemini rejected the API key (${res.status}). Generate a new key at https://aistudio.google.com/apikey.`);
+    if (lastError.includes('401') || lastError.includes('403')) {
+      throw new Error(`Gemini rejected the API key. Generate a new key at https://aistudio.google.com/apikey.`);
     }
   }
 
