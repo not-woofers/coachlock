@@ -82,7 +82,11 @@ async def embed_text(session: aiohttp.ClientSession, text: str, api_key: str) ->
                 await asyncio.sleep(min(30, 2 ** (attempt + 1)))
                 continue
             txt = await resp.text()
-            raise RuntimeError(f"Embedding failed {resp.status}: {txt[:200]}")
+            print(f"❌ Embedding failed (attempt {attempt+1}/6): {resp.status} - {txt[:300]}")
+            if resp.status >= 500:
+                await asyncio.sleep(min(30, 2 ** (attempt + 1)))
+                continue
+            raise RuntimeError(f"Embedding failed {resp.status}: {txt[:300]}")
     raise RuntimeError("Max retries exceeded")
 
 async def embed_batch(session: aiohttp.ClientSession, texts: list, api_key: str) -> list:
