@@ -1,46 +1,46 @@
 # Abrams — Deadlock Hero Guide
 
-## Overview
-**Role:** Charges into close combat
+## Role
+Charges into close combat
 
+## Playstyle
 Abrams has the bulk and sustain to lead from the front, often running into the middle of his foes and watching them scatter. If his enemies waste their fire on him, his backline teammates can lay out damage with impunity.
 
-## Lore
-Hard hitting, hard headed, and hard drinking; Detective Abrams has been a fixture on the New York investigating scene for years. From stolen art, to missing persons, to ritual murders; Abrams didn't just take any case that came across his desk... he solved them. But his days of following cheating spouses came to an end the day he opened his office door and found The Tome sitting on his desk. No instruction was left for him save for a brief note scrawled in onyx blood that read "Don't let them ha...
+## Lore (brief)
+Hard hitting, hard headed, and hard drinking; Detective Abrams has been a fixture on the New York investigating scene for years. From stolen art, to missing persons, to ritual murders; Abrams didn't just take any case that came across his desk... he solved them.But his days of following cheating spouses came to an end the day he opened his office door and found The Tome sitting on his desk.No inst
 
 ## Abilities
 
-### 1.[Q] Siphon Life
+### 1 (1 / Q). Siphon Life
 Drain health from nearby enemies, dealing spirit damage over time and healing for a portion of the damage dealt.
+- **Damage Per Second:** 22 (+0.6 spirit)
+- **Radius:** 8 (+1 radius)
+- **Upgrade 3:** +2m Radius and +22 DPS with improved Spirit scaling
 
-### 2.[E] Shoulder Charge
-Charge forward, pulling enemies you hit. Pushing a hero into a wall applies stun. If you collide with a hero you move faster during your charge.
+### 2 (2 / E). Shoulder Charge
+Charge forward, pulling enemies you hit. Pushing a hero into a wall applies stun.If you collide with a hero you move faster during your charge.
+- **Damage:** 30 (+1.4 spirit)
+- **Upgrade 1:** Applies +32% Slow for 3s
+- **Upgrade 2:** On Wall Hit: +0.8s Stun Duration
+- **Upgrade 3:** -18s Cooldown On Hero Collide: +1.5 Weapon Damage for 6s
 
-### 3.[Shift] Infernal Resilience
+### 3 (3 / Shift). Infernal Resilience
 Gain bonus defensive attributes. Taking damage grants temporary regeneration for a portion of the damage taken.
+- **Upgrade 3:** +20% Debuff Resist and +9% Damage Regenerated
 
-### 4.[Ult] Seismic Impact
+### 4 (4 / Ult F). Seismic Impact
 Leap high into the air before crashing into the ground, dealing spirit damage and applying stun.
+- **Damage:** 100 (+2.325 spirit)
+- **Upgrade 3:** On cast, become Unstoppable for 5s and +6m Impact Radius
 
-## Stats
+## Hero Stats
 
-- **Base HP:** 760
-- **Health Regen:** 1.5/s
-- **Move Speed:** 6.4 m/s
-- **Sprint Speed:** +1.6
-- **Ground Dash:** 10m
-- **Air Dash:** 8m
-- **HP per Power Level:** +51
-- **Bullet Damage per Power Level:** +0.105
-- **Heavy Melee Damage per Power Level:** +4.0322
+- Base HP: 760
+- Health regen: 1.5/s
+- Move speed: 6.4 m/s
+- Sprint speed bonus: 1.6
+- Ground dash: 10m
+- Air dash: 8m
+- HP per power level: +51
+- Bullet dmg per power level: +0.105
 
-## Weapon
-
-- **Damage:** 3.78
-- **Bullet Speed:** 609.6 m/s
-- **Rounds Per Second:** 1.5873
-- **Clip Size:** 9
-- **Reload Time:** 0.3525s
-- **Damage Falloff:** 17m - 40m
-
-**Hero Type:** Brawler
