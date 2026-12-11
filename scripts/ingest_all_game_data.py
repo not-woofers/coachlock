@@ -25,12 +25,29 @@ from dataclasses import dataclass
 from datetime import datetime
 
 # ── Config ──────────────────────────────────────────────────────
-GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
+GEMINI_BASE = "https://generativelanguage.googleapis.com/v1"
 REPO_URL = "https://raw.githubusercontent.com/deadlock-wiki/deadlock-data/master"
 DATA_DIR = Path("deadlock-data-raw")
 CHUNK_MAX_CHARS = 2500
 EMBED_BATCH_SIZE = 20
 MAX_CONCURRENT = 5
+
+# ── Early validation ────────────────────────────────────────────
+def require_env():
+    missing = []
+    if not os.getenv("GEMINI_API_KEY"):
+        missing.append("GEMINI_API_KEY")
+    if not os.getenv("UPSTASH_VECTOR_REST_URL"):
+        missing.append("UPSTASH_VECTOR_REST_URL")
+    if not os.getenv("UPSTASH_VECTOR_REST_TOKEN"):
+        missing.append("UPSTASH_VECTOR_REST_TOKEN")
+    if missing:
+        print(f"❌ Missing required environment variables: {', '.join(missing)}")
+        print("   Add them as GitHub repository secrets:")
+        print("   https://github.com/not-woofers/coachlock/settings/secrets/actions")
+        sys.exit(1)
+
+require_env()
 
 # ── Data Classes ────────────────────────────────────────────────
 @dataclass
@@ -52,7 +69,7 @@ async def fetch_text(session: aiohttp.ClientSession, url: str) -> str:
 
 # ── Embedding with Rate-Limit Retry ─────────────────────────────
 async def embed_text(session: aiohttp.ClientSession, text: str, api_key: str) -> list:
-    url = f"{GEMINI_BASE}/models/gemini-embedding-001:embedContent?key={api_key}"
+    url = f"{GEMINI_BASE}/models/text-embedding-001:embedContent?key={api_key}"
     payload = {"content": {"parts": [{"text": text}]}, "outputDimensionality": 1536}
     for attempt in range(6):
         async with session.post(url, json=payload) as resp:
@@ -226,15 +243,11 @@ async def upsert_all(session, url, token, chunks, api_key):
 
 # ── Main ────────────────────────────────────────────────────────
 async def main():
-    # Read from environment variables
-    api_key = os.getenv("GEMINI_API_KEY")
+    # Environment variables already validated at import time
+    api_key = os.getenv("GEMINI_API_KEY")!
     upstash_url = os.getenv("UPSTASH_VECTOR_REST_URL", "").rstrip("/")
-    upstash_token = os.getenv("UPSTASH_VECTOR_REST_TOKEN")
+    upstash_token = os.getenv("UPSTASH_VECTOR_REST_TOKEN")!
     raw_dir = Path(os.getenv("RAW_DATA_DIR", "deadlock-data-raw"))
-
-    if not api_key or not upstash_url or not upstash_token:
-        print("Missing required env vars: GEMINI_API_KEY, UPSTASH_VECTOR_REST_URL, UPSTASH_VECTOR_REST_TOKEN")
-        sys.exit(1)
 
     # Load raw data
     with open(raw_dir / "hero-data.json", encoding="utf-8") as f:
